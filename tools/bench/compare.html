@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>CorsairLink · 路测复盘</title><style>
+:root{color-scheme:dark;--bg:#0c1218;--panel:#16212b;--edge:#283944;--gold:#f1cb9b;--mint:#79dfc2;--red:#ffa08a;--sub:#adbfca}
+*{box-sizing:border-box}body{margin:0;color:#f5f3ef;background:var(--bg);font:14px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+[hidden],p:empty{display:none!important}main{max-width:1050px;margin:0 auto;padding:44px 24px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{font-weight:650;font-size:12px;letter-spacing:2.4px;color:var(--gold)}
+h1{font-size:31px;letter-spacing:-.5px;margin:20px 0 8px}h2{font-size:18px;margin:0 0 8px}h3{font-size:15px;margin:0 0 6px}
+p{margin:6px 0 0;color:var(--sub);overflow-wrap:anywhere}small{color:var(--sub);font-size:12px}
+button,.file{color:#eef2f3;border:1px solid var(--edge);background:var(--panel);padding:10px 17px;font:inherit;border-radius:10px;cursor:pointer;position:relative}
+.file{display:inline-block;color:var(--bg);background:var(--gold);font-weight:650}.file:focus-within{outline:2px solid var(--mint)}
+.file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#drop{padding:22px;border:1px dashed #657685;margin:24px 0 22px;border-radius:17px;background:linear-gradient(130deg,#21323d,var(--panel))}
+#drop.active{border-color:var(--mint)}.controls{display:flex;gap:8px;flex-wrap:wrap}
+section{margin:17px 0;border:1px solid var(--edge);border-radius:17px;padding:19px;background:var(--panel)}
+.bad{color:var(--red)}.good{color:var(--mint)}.gold{color:var(--gold)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-size:13px}
+th{font-weight:450;color:var(--sub)}td,th{padding:11px;border-bottom:1px solid var(--edge)}
+td:first-child,th:first-child{text-align:left;padding-left:0}td:last-child,th:last-child{padding-right:0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:9px 0}
+.kpis div{background:var(--bg);border-radius:13px;padding:13px}.kpis b{display:block;font-size:23px;font-weight:550;color:var(--gold);line-height:1.5}
+.run{margin-top:13px;padding:13px 0 0;border-top:1px solid var(--edge)}.meter{height:6px;background:var(--bg);border-radius:5px;overflow:hidden;margin:8px 0 4px}.meter i{display:block;height:100%;background:var(--mint)}.meter.dim i{background:var(--gold)}
+span{overflow-wrap:anywhere}.line{border-top:1px solid var(--edge);margin-top:10px;padding-top:10px}.event{font-size:13px;color:var(--sub);margin:6px 0}
+summary{cursor:pointer;color:var(--gold)}details{margin:11px 0}footer{font-size:12px;color:var(--sub);margin-top:22px}
+@media(max-width:660px){main{padding:20px 13px}h1{font-size:25px}section,#drop{padding:14px}.kpis{grid-template-columns:repeat(2,1fr)}.controls>*{font-size:13px;padding:9px 12px}.row{gap:8px}}
+</style></head><body><main>
+<header><span>CORSAIRLINK　/　MINI</span><span>离线复盘</span></header>
+<h1>热点有多稳，看负载下的延迟</h1><p>可合并多轮双端路测，也能查看热点的板端报告。文件只在本页处理，不上传、不保留。</p>
+<div id="drop" class="row"><div><h3>选择 JSON，或将文件拖到这里</h3><small>支持多选 · 每份 ≤ 256 KiB · 每轮自动去重</small></div>
+<div class="controls"><label class="file">导入报告<input id="files" type="file" accept=".json,application/json" multiple></label><button id="example">载入示例</button><button id="clear">清空</button></div></div>
+<p id="status" role="status"></p><div id="results"></div>
+<section id="intro"><h2>先做一组有用的对照</h2>
+<p>固定手机、电脑位置和主信道，先用 4 Mbps 双击突发。依次测试混合 20、兼容 a/n 20 和 a/n HT40，缓冲档不变；每种至少三轮。AX3000 请按相同带宽对照。</p>
+<p>如果有卡顿但热点未掉线，不要只看平均速率。先看探测是否完整，再比负载 P95、P99、超过 100 ms 的次数和实际上传量。若仅车机卡顿，还需对照 DiPlay 日志。</p>
+</section>
+<footer>指标包含应用、操作系统、HTTP/TCP 和无线链路。不等同于 UDP 丢包率、车机解码或 CarPlay 实际帧率。双端报告的信道、带宽和协议均为手选标签。板端回读值仅代表热点配置，不证明两端协商带宽。</footer>
+</main><script>
+/*@STATS*/
+const $=id=>document.getElementById(id);
+const runs=new Map(),aps=new Map();
+const make=(p,tag,text,cls)=>{const el=document.createElement(tag);if(text!==null&&text!==undefined)el.textContent=text;if(cls)el.className=cls;p.appendChild(el);return el};
+const f=Bench.fmt;
+const seconds=x=>x?(x/1000).toFixed(2)+' s':'—';
+const boardProfiles=['stock','balanced','burst','turbo','realtime','sprint','pace'];
+function checkAP(a){
+ const num=v=>Number.isInteger(v)&&v>=0&&v<=4294967295;
+ const radioOK=h=>[h.legacy,h.ht40,h.ac].every(b=>b===undefined||typeof b==='boolean')&&
+  (!h.ac||(h.legacy===false&&h.ht40===false))&&
+  (h.width===undefined||[0,20,40].includes(h.width))&&
+  (h.secondary===undefined||[0,149,153,157,161].includes(h.secondary));
+ const clipsOk=c=>Array.isArray(c)&&c.length<=12&&c.every(x=>x&&['mark','weak','late','absent','leave','retry','txerr','heap'].includes(x.why)&&
+   [x.at,x.id,x.value,x.before,x.after,x.errors,x.peer,x.heap,x.late].every(num)&&
+   Number.isInteger(x.weak)&&x.weak>=-127&&x.weak<=0&&typeof x.complete==='boolean');
+ return !!(a&&a.schema===3&&a.kind==='corsairlink-ap'&&a.shared===true&&typeof a.simulation==='boolean'&&
+   radioOK(a)&&(a.history===undefined||(Array.isArray(a.history)&&a.history.length<=6&&a.history.every(h=>
+   h&&radioOK(h)&&[h.trip,h.up,h.channel,h.markers,h.drops].every(num)&&(h.maxLag===undefined||num(h.maxLag))&&(!h.clips||clipsOk(h.clips)))))&&
+   (a.clips===undefined||clipsOk(a.clips))&&boardProfiles.includes(a.profile)&&[149,153,157,161].includes(a.channel)&&
+   [a.boot,a.up,a.ap,a.dhcp,a.two,a.paired,a.drops,a.markers,a.minHeap,a.maxLag].every(num)&&
+   Array.isArray(a.events)&&a.events.length<=48&&a.events.every(row=>Array.isArray(row)&&row.length===4&&num(row[0])&&typeof row[1]==='string'&&row[1].length<12&&num(row[2])&&num(row[3]))&&
+   Array.isArray(a.points)&&a.points.length<=91&&a.points.every(row=>Array.isArray(row)&&row.length>=4&&row.length<=12&&!(row.length%2)&&row.every((v,i)=>i>3&&i%2===1?Number.isInteger(v)&&v>=-127&&v<=0:num(v))))
+}
+function metrics(parent,pairs){
+ const div=make(parent,'div',null,'kpis');
+ for(const [label,v] of pairs){const card=make(div,'div');make(card,'small',label);make(card,'b',v)}
+}
+function radioLabel(x){
+ if(x.ht40===true)return x.legacy===true?'设定 a/n HT40':'配置不一致';
+ const mode=x.ac===true?'AC a/n/ac':x.legacy===true?'兼容 a/n':x.legacy===false?'混合':'协议未记';
+ return mode+' · '+(x.ht40===false?'设定 20 MHz':Bench.widthLabel(x))
+}
+function clipTitle(c){
+ return {mark:'手动标记 #'+c.value,weak:'信号偏低 #'+c.id,late:'板端采样迟到',leave:'离线 #'+c.id+' · 原因 '+c.value,absent:'连续未见 #'+c.id,retry:'发送重试增多',txerr:'发送异常',heap:'内存压力'}[c.why]
+}
+function txLabel(tx){
+ if(!tx)return '';
+ const ok=v=>Number.isInteger(v)&&v>=0&&v<=4294967295;
+ const read=(x,label)=>x&&ok(x.ms)&&x.ms>0&&ok(x.retry)?label+' '+(x.ms/1000).toFixed(1)+' s 重试增量 '+x.retry:'';
+ const details=[read(tx.pre,'前'),read(tx.post,'后')].filter(Boolean);
+ return details.length?' · '+details.join(' / ')+(tx.partial===true?'（部分采样）':''):''
+}
+function drawPeak(card,x){
+ const p=x.radioPeak,m=x.monitor;
+ const n=(v,max=65535)=>Number.isInteger(v)&&v>=0&&v<=max;
+ if(m&&n(m.sampleMaxMs)&&n(m.skipped)){
+  make(card,'div','板端采样最长 '+m.sampleMaxMs+' ms · 跳过 '+m.skipped+' 次'+
+    (n(m.flashMaxMs)?' · 已记录的写入最长 '+m.flashMaxMs+' ms':''),'event')
+ }
+ if(!p||!n(p.at,4294967295)||!n(p.ms,750)||p.ms<250||![2,4,6].includes(p.mask))return;
+ const rows=[];
+ for(const [bit,key,name] of [[4,'be','BE'],[2,'vi','VI']]){
+  if(!(p.mask&bit))continue;
+  const q=p[key];
+  if(!q||![q.retry,q.success,q.waitAck,q.waitCts,q.collision].every(v=>n(v)))return;
+  rows.push(name+'　重试 '+q.retry+' · 成功 '+q.success+' · 等待 ACK / CTS 失败 '+q.waitAck+' / '+q.waitCts+
+   ' · 碰撞 '+q.collision+(n(q.meanUs)?' · 每次尝试平均 '+q.meanUs+' μs':''))
+ }
+ make(card,'div','双端重试峰值窗口 · 截至 '+seconds(p.at)+'，持续 '+p.ms+' ms'+(p.clipped?'（部分值已截断）':''),'line');
+ for(const row of rows)make(card,'div',row,'event');
+ const mark=(x.clips||[]).filter(c=>c.why==='mark').sort((a,b)=>Math.abs((a.at-p.at)|0)-Math.abs((b.at-p.at)|0))[0];
+ if(mark){
+  const delta=(p.at-mark.at)|0;
+  const position=delta<0?'前 '+(-delta/1000).toFixed(2)+' 秒结束':
+    delta<p.ms?'所在窗口':'后 '+((delta-p.ms)/1000).toFixed(2)+' 秒开始';
+  make(card,'div','与最近的手动标记 #'+mark.value+' 对照：峰值在标记'+position+'。','event')
+ }
+ make(card,'small','BE、VI 是发送队列，不代表两台设备。仅显示一个窗口，不等于丢包、视频帧率或端到端延迟。')
+}
+function drawAP(a){
+ const card=make($('results'),'section'),label=(a.simulation?'演示 · ':'')+'板端报告 · '+Bench.titles[a.profile]+' · CH '+a.channel;
+ make(card,'h2',label);metrics(card,[['热点启动',seconds(a.ap)],['双端获址',seconds(a.paired)],['离线 / 标记',a.drops+' / '+a.markers],['最低空闲堆',a.minHeap?Math.floor(a.minHeap/1024)+' KiB':'—']]);
+ const readback=a.width?'AP 回读 '+a.width+' MHz':'AP 带宽未回读';
+ const secondary=a.secondary?' · 副信道 '+a.secondary:a.ht40?' · 未报告副信道':'';
+ const mismatch=(a.ht40!==undefined&&a.width&&a.width!==(a.ht40?40:20))||(a.ac===true&&a.protocols!==52);
+ make(card,'p',radioLabel(a)+' · '+readback+secondary+(mismatch?' · 设定与回读不同，请核对热点后台。':''),mismatch?'gold':'');
+ make(card,'p','从应用计时器开始。最近 '+a.points.length+' 个采样点，板上最大采样迟到 '+a.maxLag+' ms，不是网络延迟。');
+ drawPeak(card,a);
+ if(a.history?.length){
+  make(card,'h3','断电记录 · 按写入先后倒序','line');
+  for(const h of a.history){
+   const profile=boardProfiles.includes(h.profile)?' · '+Bench.titles[h.profile]:'';
+   const width=h.width?' · 回读 '+h.width+' MHz'+(h.secondary?' · 副信道 '+h.secondary:''):'';
+   make(card,'div','#'+h.trip+profile+' · CH '+h.channel+' · '+radioLabel(h)+width+' · 保存至 '+seconds(h.up)+' · 离线 '+h.drops+' · 标记 '+h.markers+(h.maxLag===undefined?'':' · 最大采样迟到 '+h.maxLag+' ms'),'line');
+   drawPeak(card,h);
+   for(const c of (h.clips||[]).slice().sort((x,y)=>x.at-y.at)){
+    make(card,'div',seconds(c.at)+'　'+clipTitle(c)+txLabel(c.tx)+' · '+(c.weak?c.weak+' dBm':'无信号读数')+' · 迟到 '+c.late+' ms'+(c.complete?'':' · 未收齐'),'event')
+   }
+  }
+ }
+ const rss=new Map();
+ for(const pt of a.points)for(let i=4;i<pt.length;i+=2){
+   if(!pt[i+1]||!pt[3])continue;
+   if(!rss.has(pt[i]))rss.set(pt[i],[]);
+   rss.get(pt[i]).push(pt[i+1])
+ }
+ for(const [id,b] of rss)make(card,'div','设备 #'+id+'　信号最弱 '+Math.min(...b)+' dBm　·　中位 '+Bench.median(b)+' dBm　·　'+b.length+' 点','line');
+ const shots=(a.clips||[]).slice().sort((x,y)=>y.at-x.at);
+ if(shots.length){
+  make(card,'h3','事件快照 · 前 12 秒 / 后 8 秒','line');
+  for(const c of shots){
+   const title=clipTitle(c)+txLabel(c.tx);
+   const stats=(c.weak?'最弱 #'+c.peer+' '+c.weak+' dBm':'无信号读数')+' · 最低空闲 '+(c.before+c.after?c.heap+' KiB':'—')+' · 最大迟到 '+c.late+' ms · 前 '+c.before+' / 后 '+c.after+' 点';
+   make(card,'div',seconds(c.at)+'　'+title+'　'+stats+(c.complete?'':' · 采集未结束')+(c.errors?' · 缺测 '+c.errors+' 次':''),'event')
+  }
+  make(card,'p','快照在内存中保留，可能早于最近三分钟的趋势曲线。重试是板端发送计数的增量，不等于丢包或掉帧。信号和调度异常也不是画面卡顿的直接证据。')
+ }
+ const events=a.events.filter(x=>['mark','leave','stop','rescue','seen','absent'].includes(x[1])&&
+     !shots.some(c=>c.at===x[0]&&c.why===x[1]&&c.id===x[2]));
+ for(const [t,k,id,v] of events.slice(-10)){
+  let line=seconds(t)+'　';
+  if(k==='mark'){
+    const nearby=a.points.filter(q=>Math.abs(q[0]-t)<=5000&&q[3]);
+    const values=nearby.flatMap(q=>q.slice(4).filter((x,j)=>j%2===1&&x<0));
+    line+='标记 #'+v+(values.length?'　前后 5 s 内最弱 '+Math.min(...values)+' dBm':'　此时段信号已无记录')
+  }else line+=k==='leave'?'设备 #'+id+' 离线 · 原因 '+v:k==='rescue'?'使用临时恢复配置':k==='seen'?'设备 #'+id+' 补录接入':k==='absent'?'设备 #'+id+' 连续未见':'热点停止';
+  make(card,'div',line,'event')
+ }
+ if(['brownout','glitch'].includes(a.reset))make(card,'p','观察到与供电相关的复位，请优先检查供电。','bad')
+}
+function drawLAN(group){
+ const sample=group[0].r,card=make($('results'),'section');
+ make(card,'h2',(sample.simulation?'演示或回环 · ':'双端路测 · ')+Bench.patterns[sample.method]+' · '+sample.rate+' Mbps  ·  '+(sample.channel?'CH '+sample.channel:'信道未记录')+' · '+Bench.widthLabel(sample));
+ const groups=new Map();
+ for(const e of group){
+  const k=Bench.titles[e.r.profile]+' / '+Bench.modes[e.r.mode];
+  if(!groups.has(k))groups.set(k,[]);
+  groups.get(k).push(e.s)
+ }
+ const profiles=[];
+ for(const [name,all] of groups){
+  const a=all.filter(x=>x.suitable);
+  profiles.push({name,total:all.length,good:a.length,
+   p95:Bench.median(a.map(s=>s.load.p95)),p99:Bench.median(a.map(s=>s.load.p99)),delta:Bench.median(a.map(s=>s.delta)),
+   failed:all.reduce((v,s)=>v+s.load.missing+s.idle.missing+s.uploads.missing,0)})
+ }
+ const scale=Math.max(1,...profiles.map(x=>x.p95||0));
+ for(const g of profiles){
+  const row=make(card,'div',null,'run'),top=make(row,'div',null,'row');
+  make(top,'b',g.name);make(top,'span','负载 P95　'+f(g.p95)+' ms',g.good>=3&&g.total===g.good?'good':'gold');
+  const bar=make(row,'div',null,'meter'+(g.good<3||g.total>g.good?' dim':''));make(bar,'i').style.width=(100*(g.p95||0)/scale)+'%';
+  make(row,'small','可比 '+g.good+' / '+g.total+' 轮　·　P99 '+f(g.p99)+' ms　·　P95 增量 '+f(g.delta)+' ms　·　未完成 '+g.failed+' 个时隙')
+ }
+ const ready=sample.width>0&&sample.channel>0&&profiles.length>1&&profiles.every(g=>g.good>=3&&g.good===g.total);
+ if(ready){
+   const min=Math.min(...profiles.map(x=>x.p95));
+   const low=profiles.filter(x=>x.p95===min).map(x=>x.name).join('、');
+   make(card,'p','这组可比轮次中，负载 P95 中位数最低：'+low+'。还要看 P99、离线和真实投屏表现。','good')
+ }else if(!sample.width||!sample.channel)make(card,'p','信道或带宽未记录，仅显示本轮，不参与合并排名。','gold');
+ else make(card,'p','暂不推荐档位。需相同节奏、负载、信道、带宽至少两组，每组至少三轮，且各轮都完整。','gold');
+ make(card,'p','条越短延迟越低。上方只汇总无缺失、上传达目标 98% 且调度迟到 P95 小于 20 ms 的轮次，各项均取逐轮中位数。');
+ const box=make(card,'div',null,'scroll'),table=make(box,'table'),head=make(table,'tr');
+ for(const k of ['档位 / 轮次','空载 P95','负载 P95','负载 P99','最大','> 100 ms','未完成¹','实传 Mbps'])make(head,'th',k);
+ group.forEach(({r,s},i)=>{
+  const row=make(table,'tr');if(!s.suitable)row.className='bad';
+  for(const val of [Bench.titles[r.profile]+' '+Bench.modes[r.mode]+' #'+(i+1),f(s.idle.p95),f(s.load.p95),f(s.load.p99),f(s.load.max),s.load.over100,
+      [s.idle.missing,s.load.missing,s.uploads.missing].join(' / '),s.mbps.toFixed(2)])make(row,'td',val)
+ });
+ make(card,'small','¹ 空载探测 / 负载探测 / 上传块。延迟单位 ms，红色为未纳入中位数的轮次。')
+}
+function draw(note){
+ $('results').replaceChildren();$('intro').hidden=!!(runs.size||aps.size);
+ $('status').textContent=(note?note+'　':'')+'双端 '+runs.size+' 轮 · 板端 '+aps.size+' 份';
+ const groups=new Map();
+ for(const r of runs.values()){
+  const k=[r.simulation,r.rate,r.channel,r.method,r.width||0,r.width&&r.channel?'':r.id].join('|');
+  if(!groups.has(k))groups.set(k,[]);
+  groups.get(k).push({r,s:Bench.summarize(r)})
+ }
+ for(const g of groups.values())drawLAN(g);
+ for(const a of aps.values())drawAP(a)
+}
+let example=false;
+function clear(){runs.clear();aps.clear();example=false;draw('')}
+async function ingest(files){
+ if(example)clear();
+ let skipped=0;
+ for(const file of Array.from(files).slice(0,80)){
+  try{
+   if(file.size>262144||runs.size+aps.size>=80)throw Error();
+   const obj=JSON.parse(await file.text());
+   if(Bench.validate(obj)){
+    const k=obj.simulation+'-'+obj.id;if(runs.has(k))skipped++;else runs.set(k,obj)
+   }else if(checkAP(obj)){
+    const k=obj.simulation+'-'+obj.boot;if(aps.has(k))skipped++;
+    if(!aps.has(k)||aps.get(k).up<obj.up)aps.set(k,obj)
+   }else skipped++
+  }catch{skipped++}
+ }
+ draw('合并或忽略 '+(skipped+Math.max(0,files.length-80))+' 份')
+}
+$('files').onchange=async e=>{await ingest(e.target.files);e.target.value=''};
+for(const key of ['dragenter','dragover','dragleave','drop'])$('drop').addEventListener(key,e=>{
+ e.preventDefault();$('drop').classList.toggle('active',key==='dragenter'||key==='dragover');
+ if(key==='drop')ingest(e.dataTransfer.files)
+});
+$('clear').onclick=clear;
+$('example').onclick=()=>{
+ clear();example=true;
+ for(let i=0;i<6;i++){
+  const rows=(n,base)=>Array.from({length:n},(_,j)=>[1,Math.round(base+3*Math.sin(j*.8+i)+j%5)]);
+  const r={kind:'corsairlink-lan',schema:2,width:20,method:'http-pulse-1',simulation:true,id:String(i).padStart(16,'0'),
+    rate:4,channel:149,profile:i<3?'balanced':'stock',mode:'mixed',idle:{elapsed:6000,probes:rows(120,5+i%3)},
+    load:{elapsed:20000,probes:rows(400,11+i*2),uploads:rows(200,20)}};
+  runs.set(r.id,r)
+ }
+ draw('仅为算法演示，不代表任何档位实际表现。导入时将自动清空示例。')
+};
+</script></body></html>

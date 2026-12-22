@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="same-origin">
+<title>CorsairLink · 自动路测</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1218;--panel:#141f28;--edge:#2a3945;--gold:#f1cb9b;--mint:#79dfc2;--red:#ffa08a;--sub:#acbdc9}
+*{box-sizing:border-box}[hidden],p:empty{display:none!important}
+body{background:var(--bg);margin:0;font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;color:#f6f6f0}
+main{max-width:540px;margin:auto;padding:23px 16px calc(34px + env(safe-area-inset-bottom))}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{font-size:11px;letter-spacing:2px;font-weight:650;color:var(--gold)}
+h1{font-size:26px;letter-spacing:-.5px;line-height:1.3;margin:13px 0 8px}
+h2{font-size:15px;margin:0}p{margin:6px 0 0;overflow-wrap:anywhere}
+p,small,label,footer{font-size:13px;color:var(--sub)}
+.card{margin-top:14px;border-radius:18px;padding:16px;background:var(--panel);border:1px solid var(--edge)}
+.hero{background:linear-gradient(133deg,#253945,var(--panel))}
+#status,#finish{color:var(--mint);font-weight:600}
+#state{font-size:12px;color:var(--sub);flex:none}
+.meter{display:flex;gap:7px;align-items:baseline;margin:6px 0}
+.big{color:var(--gold);font-size:38px;font-weight:550;letter-spacing:-1.5px;line-height:1.3}
+#verified{margin-left:auto;text-align:right}
+.line{border-top:1px solid var(--edge);margin-top:13px;padding-top:13px}
+button,select{display:block;cursor:pointer;font:inherit;font-size:16px;font-weight:550;padding:12px;border-radius:12px;min-width:0;width:100%;background:var(--panel);color:#f5f5ed;border:1px solid var(--edge);margin-top:12px}
+select{-webkit-appearance:none;appearance:none;margin-top:6px;padding:11px 32px 11px 12px;font-weight:500;
+background:linear-gradient(45deg,transparent 50%,var(--gold) 50%) calc(100% - 17px) 52% / 6px 6px no-repeat,
+linear-gradient(135deg,var(--gold) 50%,transparent 50%) calc(100% - 11px) 52% / 6px 6px no-repeat,var(--bg)}
+button.primary{background:var(--gold);color:var(--bg);border:0}
+#stop{color:var(--red)}
+button:disabled,select:disabled{opacity:.55;cursor:default}
+.bar{height:6px;background:var(--edge);border-radius:6px;overflow:hidden}
+.bar div{background:var(--mint);height:100%;width:0}
+#fill{background:var(--gold)}
+#step{margin-top:12px}
+#step{gap:4px;font-size:13px}
+#rtt{color:var(--gold)}
+#message{margin-top:10px}
+.warn,#err,#finish.warn{color:var(--red)}#err,#finish{font-size:14px}
+svg{width:100%;height:66px;display:block;margin:5px 0;overflow:hidden}
+#recent{margin:0;padding:0;list-style:none}
+#recent li{display:grid;grid-template-columns:1fr auto;column-gap:9px;align-items:center}
+#recent b{font-size:14px;color:var(--gold)}
+#recent small{grid-column:1/-1;font-size:12px}
+details{margin-top:15px}summary{cursor:pointer;font-size:13px;color:var(--gold)}
+footer{text-align:center;margin-top:21px;font-size:11px}
+@media(max-width:360px){main{padding:15px 11px}.card{padding:13px}h1{font-size:23px}.big{font-size:32px}small{font-size:12px}}
+</style></head>
+<body><main>
+<header><span>CORSAIRLINK</span><span>LAN · 1.0.0</span></header>
+<h1>自动路测</h1>
+<p>只让 iPhone 和电脑连 C5，打开自动加入。保持 Safari 在前台、屏幕常亮。切档会暂时断开，重连后自动继续。</p>
+<p id="simulation" class="warn" hidden>本机回环自检 · 不代表无线性能</p>
+<section class="card hero">
+<div class="row"><span id="status" role="status">正在连接电脑</span><span id="state">4 Mbps</span></div>
+<div class="meter"><span class="big" id="count">0 / 9</span><small>已保存</small><small id="verified">已核验 0 轮</small></div>
+<div class="bar"><div id="progress"></div></div>
+<p id="message">正在读取本次任务…</p>
+<p id="finish" hidden></p>
+<div id="live" class="line" hidden>
+<h2 id="job"></h2>
+<div class="row" id="step"><span id="stageName">预热</span><span id="rtt">—</span></div>
+<svg viewBox="0 0 340 68" preserveAspectRatio="none" aria-label="最近 6 秒探测往返，红点为未完成">
+<path d="M0 1H340 M0 34H340 M0 66H340" stroke="var(--edge)" stroke-dasharray="3 3"/><g id="plot"></g></svg>
+<div class="bar"><div id="fill"></div></div>
+<div class="row"><small>最近 6 秒 · 上限 200 ms</small><small>红点为未完成</small></div>
+</div>
+<p id="err" role="alert"></p>
+<button id="resume" hidden>重新连接电脑</button>
+<button id="stop" hidden>停止并恢复原设置</button>
+</section>
+<section class="card" id="config" hidden>
+<label>测试计划
+<select id="plan">
+<option value="quick" selected>快速对比 · 9 轮</option>
+<option value="full">经典组合 · 27 轮</option>
+<option value="diagnose">突发诊断 · 6 轮</option>
+<option value="current">仅测当前设置 · 3 轮（含 AC）</option>
+</select></label>
+<p id="cost"></p>
+<button class="primary" id="start">开始自动测试</button>
+<p>电脑逐轮核对并保存，回读不匹配会保留原因但不计成绩。结束后核对是否恢复原设置。测量时不要手动改档，不要让车机接入。</p>
+</section>
+<section class="card" id="results" hidden>
+<div class="row"><h2>最近保存</h2><small>负载 P95</small></div>
+<ul id="recent"></ul>
+<p>核验指热点配置核对，不代表终端实际带宽，也不表示本轮无卡顿。</p>
+</section>
+<details><summary>测量方法与注意事项</summary>
+<p>只在驻车或家中测试。切换无线模式或缓冲档可能让热点重启，请勿关掉电脑服务、拔线或更换 Wi-Fi。切到后台会作废正在测量的一轮，回到前台后自动同步。若任务已结束，以电脑端状态为准。</p>
+<p>每轮预热后先空载 6 秒，再由手机以 4 Mbps 向电脑上传 20 秒，目标 10 MB。均匀模式每 100 ms 上传 50 kB；双击模式每 2 秒含两次 140 kB 大块，间隔 200 ms，其余每块 40 kB。两种模式均每 50 ms 向同一接口发送 1 字节探测，只模拟流量，不发送真实触控指令。</p>
+<p>探测和上传各允许 2 个在途请求。迟到跳过、在途已满、超时及失败都记为未完成，不等同丢包。P95 只统计成功请求；往返含浏览器、HTTP/TCP、无线转发和电脑处理，不能代表车机触摸时延或 CarPlay 帧率。</p>
+</details>
+<footer>仅限可信局域网　 ·　 无需外网</footer>
+</main><script>
+/*@STATS*/
+const simulated=/*@LOCAL*/false;
+const $=id=>document.getElementById(id),text=(id,v)=>$(id).textContent=v;
+$('simulation').hidden=!simulated;
+const plans={
+ quick:[9,'均衡缓冲，混合 20、兼容 20、高吞吐 40 MHz 各 3 轮双击突发。'],
+ full:[27,'均衡、基准、大缓冲 × 3 种无线模式，各 3 轮双击。低延迟、冲刺、实时和极速档请用「仅测当前设置」。'],
+ diagnose:[6,'均衡缓冲，3 种无线模式各跑 1 轮均匀负载和 1 轮双击突发。'],
+ current:[3,'不重启或切档，按当前设置跑 3 轮双击突发。测低延迟档或冲刺档请先在板端保留该设置。']
+};
+const ends=['done','stopped','error'];
+const validId=s=>typeof s==='string'&&/^[a-f0-9]{16}$/.test(s);
+const terminal=s=>s&&(s.phase==='idle'||ends.includes(s.phase));
+function preview(){
+ const [n,hint]=plans[$('plan').value];
+ text('cost',hint+' 纯测量约 '+(n*26/60).toFixed(1)+' 分钟，另需等待重连。');
+ if(!state||state.phase==='idle')text('count','0 / '+n)
+}
+$('plan').onchange=preview;
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+function randomId(){
+ const b=new Uint8Array(8);crypto.getRandomValues(b);
+ return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')
+}
+function plot(rows){
+ const a=rows.slice(-120);
+ let d='',breakLine=true,circles='';
+ for(let i=0;i<a.length;i++){
+  const v=a[i][1],x=(340*(i+120-a.length)/119).toFixed(2);
+  if(v<0){
+   if(v!==-5)circles+='<circle cx="'+x+'" cy="3" r="2" fill="var(--red)"/>';
+   breakLine=true;continue
+  }
+  d+=(breakLine?'M':'L')+x+' '+(66-Math.min(200,v)*.32).toFixed(2);breakLine=false;
+ }
+ $('plot').innerHTML='<path stroke="var(--mint)" d="'+d+'" fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/>'+circles;
+}
+
+function interrupt(message){
+ if(!run||run.stop)return;
+ run.stop=message;
+ for(const c of run.controllers)c.abort()
+}
+function ensureActive(ctx){
+ if(ctx.stop||document.hidden||leaving||!owner||ctx!==run)throw Error(ctx.stop||'本轮已暂停。')
+}
+async function send(ctx,op,data){
+ const ctrl=new AbortController();
+ ctx.controllers.add(ctrl);
+ let timed=false;
+ const alarm=setTimeout(()=>{timed=true;ctrl.abort()},2500);
+ const t=performance.now();
+ try{
+  const r=await fetch(op,{method:'POST',headers:{'X-CL-Lab':'pulse'},body:data,signal:ctrl.signal,cache:'no-store',redirect:'error'});
+  if(!r.ok||await r.text()!==String(data.byteLength))return -4;
+  const ms=performance.now()-t;
+  return ms>2500?-3:Bench.round(ms)
+ }catch{return timed?-3:-4}
+ finally{clearTimeout(alarm);ctx.controllers.delete(ctrl)}
+}
+function synth(size){
+ const b=new Uint8Array(size);
+ for(let i=0;i<size;i+=65536)crypto.getRandomValues(b.subarray(i,Math.min(size,i+65536)));
+ return b
+}
+const pulse=new Uint8Array([1]);
+async function phase(ctx,ms,rate){
+ const loaded=!!rate,probes=[],uploads=[],jobs=[],inflight=[0,0];
+ const method=ctx.job.method,failures=[0,0];
+ const unit=Bench.payload(rate,1,method);
+ const normal=loaded?synth(unit):null,peak=loaded?synth(rate*35000):null;
+ const label=loaded?Bench.patterns[method]:'空载基线';
+ const base=performance.now(),slots=ms/50;
+ function schedule(index,lane,due){
+  const late=Math.max(0,performance.now()-due);
+  const row=[Bench.round(late),-5];
+  (lane?uploads:probes).push(row);
+  if(late>=(lane?100:50)){row[1]=-1;return}
+  if(inflight[lane]>=2){row[1]=-2;return}
+  inflight[lane]++;
+  const body=lane?(Bench.payload(rate,index,method)===unit?normal:peak):pulse;
+  jobs.push(send(ctx,lane?'load':'pulse',body).then(v=>{
+   row[1]=v;inflight[lane]--;
+   failures[lane]=v<0?failures[lane]+1:0;
+   if(ctx===run&&failures[lane]>=3)interrupt('网络请求连续失败，本轮已中断。')
+  }))
+ }
+ for(let i=0;i<slots;i++){
+  const due=base+i*50;
+  let left=due-performance.now();
+  while(left>0.5&&!ctx.stop){await nap(Math.max(1,left));left=due-performance.now()}
+  ensureActive(ctx);
+  if(loaded&&i%2===0)schedule(i/2,1,due);
+  schedule(i,0,due);
+  if(i%5===0){
+   text('stageName',label+' · 余 '+Math.ceil((ms-i*50+(loaded?0:20000))/1000)+' 秒');
+   $('fill').style.width=((i*50+(loaded?6000:0))/260)+'%';
+   text('rtt','P95 '+Bench.fmt(Bench.samples(probes).p95)+' ms');plot(probes)
+  }
+ }
+ await Promise.all(jobs);
+ const remain=ms-(performance.now()-base);if(remain>0)await nap(remain);
+ ensureActive(ctx);
+ const elapsed=Bench.round(Math.max(ms,performance.now()-base));
+ plot(probes);
+ return loaded?{elapsed,probes,uploads}:{elapsed,probes}
+}
+
+function validJob(j){
+ return !!j&&validId(j.id)&&['mixed','ac','legacy','ht40'].includes(j.mode)&&
+   ['balanced','stock','burst','turbo','realtime','sprint','pace'].includes(j.profile)&&[149,153,157,161].includes(j.channel)&&
+   j.width===Bench.c5Widths[j.mode]&&j.rate===4&&['http-pair-2','http-steady-1'].includes(j.method)
+}
+function jobLabel(j){
+ return Bench.titles[j.profile].replace('C5 · ','')+' · '+Bench.modes[j.mode]+' · '+j.width+' MHz · CH '+j.channel
+}
+async function measure(j){
+ const ctx={job:j,stop:'',controllers:new Set()};
+ run=ctx;
+ $('live').hidden=false;text('job',jobLabel(j));text('stageName','正在预热');text('rtt','—');
+ $('fill').style.width='0%';plot([]);
+ const {id,profile,mode,channel,width,method,rate}=j;
+ const data={schema:2,kind:'corsairlink-lan',simulation:simulated,id,profile,mode,channel,width,method,rate};
+ try{
+  ensureActive(ctx);
+  const warm=await Promise.all([send(ctx,'pulse',pulse),send(ctx,'load',synth(32000))]);
+  if(warm.some(v=>v<0))throw Error('连接预热未完成。');
+  await nap(300);ensureActive(ctx);
+  data.idle=await phase(ctx,6000,0);
+  data.load=await phase(ctx,20000,4);
+  ensureActive(ctx);
+  if(!Bench.validate(data))throw Error('本轮记录不完整。');
+  return data
+ }finally{
+  interrupt('本轮已结束。');run=null;$('live').hidden=true
+ }
+}
+
+// One tab holds one random client across reloads. Only finished samples and
+// the in-flight job id need to survive a short reconnect, never credentials.
+const key='cl-sweep:'+location.pathname;
+let memo;
+try{memo=JSON.parse(sessionStorage.getItem(key))}catch{}
+const client=validId(memo?.client)?memo.client:randomId(),tab=randomId();
+let pending=validJob(memo?.pending)&&memo.pending.simulation===simulated&&Bench.validate(memo.pending)?memo.pending:null;
+let retry=!pending&&validId(memo?.retry)?memo.retry:null,stopping=memo?.stopping===true;
+let checking=false,state=null,starting=null,run=null,sending=false,timer=0,disconnected=null,leaving=false,owner=false,failed=false;
+function persist(){
+ try{sessionStorage.setItem(key,JSON.stringify({client,pending,retry,stopping}))}catch{}
+}
+persist();
+const leaseKey='cl-tab:'+client;
+function active(){return !leaving&&!document.hidden}
+function claim(){
+ // Duplicated tabs may inherit sessionStorage in Safari. The Mac is still
+ // the authority for different clients; this short lease covers copies.
+ try{
+  const previous=JSON.parse(localStorage.getItem(leaseKey));
+  if(previous&&previous.tab!==tab&&previous.until>Date.now())return false;
+  localStorage.setItem(leaseKey,JSON.stringify({tab,until:Date.now()+12000}));
+  return JSON.parse(localStorage.getItem(leaseKey)).tab===tab
+ }catch{return true}
+}
+function release(){
+ owner=false;
+ try{if(JSON.parse(localStorage.getItem(leaseKey))?.tab===tab)localStorage.removeItem(leaseKey)}catch{}
+}
+function otherTab(){
+ owner=false;starting=null;interrupt('测试已由其他页面接管。');
+ $('config').hidden=$('resume').hidden=$('stop').hidden=true;
+ text('status','其他页面已打开');text('message','请回到原页面，或关闭其他测试页面。');
+ clearTimeout(timer);if(active())timer=setTimeout(()=>sync(),2000)
+}
+setInterval(()=>{if(owner&&active()&&!claim())otherTab()},5000);
+window.addEventListener('storage',event=>{
+ if(owner&&event.key===leaseKey&&event.newValue&&!claim())otherTab()
+});
+const stages={idle:'准备就绪',waiting:'切换与核验',ready:'准备测量',measuring:'测量中',
+ restoring:'正在恢复原设置',done:'测试结束',stopped:'已停止',error:'任务异常',busy:'另一页面正在测试'};
+function buttons(){
+ const busy=state?.phase==='busy',on=state&&!terminal(state)&&!busy;
+ $('config').hidden=!owner||failed||!terminal(state)||!!starting||stopping||!!pending;
+ $('stop').hidden=!owner||!on||state.phase==='restoring';
+ $('stop').disabled=stopping;
+ text('stop',stopping?'正在停止…':'停止并恢复原设置');
+ $('resume').hidden=!owner||!failed
+}
+function recent(s,data){
+ if(!s.last||!s.completed)return;
+ const id=s.plan+':'+s.completed;
+ if($('recent').firstChild?.dataset.key===id)return;
+ const row=document.createElement('li'),label=document.createElement('span');
+ row.dataset.key=id;row.className='line';
+ const modeName={mixed:'混合',ac:'AC ',legacy:'兼容',ht40:'高吞吐'};
+ label.textContent='第 '+s.completed+' 轮'+(data?' · '+modeName[data.mode]+data.width+' · '+(data.method==='http-pair-2'?'双击':'均匀'):'');
+ const value=document.createElement('b'),info=document.createElement('small');
+ value.textContent=Number.isFinite(s.last.p95)?Bench.fmt(s.last.p95)+' ms':'—';
+ info.textContent=(data?Bench.titles[data.profile].replace('C5 · ','')+' · ':'')+(s.last.verified?'配置已核验':'配置未核验')+' · >100 ms '+s.last.over100+' 次 · 未完成 '+s.last.missing;
+ if(!s.last.verified||s.last.missing)info.className='warn';
+ row.append(label,value,info);$('recent').prepend(row);
+ while($('recent').children.length>3)$('recent').lastChild.remove();
+ $('results').hidden=false
+}
+function render(s,data){
+ state=s;
+ const phase=s.phase,n=s.total||0,k=s.completed||0,finished=ends.includes(phase);
+ text('status',stages[phase]);text('state',phase==='measuring'?'第 '+(k+1)+' 轮':'4 Mbps');
+ if(n)text('count',k+' / '+n);
+ text('verified','已核验 '+(s.verified||0)+' 轮');
+ $('progress').style.width=(n?100*k/n:0)+'%';
+ if(s.plan&&Object.prototype.hasOwnProperty.call(plans,s.plan))$('plan').value=s.plan;
+ preview();buttons();
+ text('err',phase==='error'?s.message:'');
+ text('message',phase==='error'?'请查看电脑端提示。':s.message||'');
+ if(phase==='waiting')text('message',(s.message||'正在等待热点。')+' 连回热点后会自动继续。');
+ if(phase==='restoring')text('message',(s.message||'')+' 请保持供电，等恢复结果。');
+ $('finish').hidden=!finished;
+ if(finished){
+  const saved=simulated?'模拟结果仅用于本机自检。':(k?'报告已在电脑端自动保存。':'本次没有完整测量，仍已保存核验记录。')+'请取本次目录里的「可发报告.zip」。';
+  const restored=s.restored===true?'原设置已确认。':s.restored===false?'尚未确认恢复原设置，请检查电脑和热点后台。':'';
+  text('finish',restored+saved);
+  $('finish').classList.toggle('warn',s.restored===false);
+  text('start','开始新一组测试')
+ }
+ if(phase!=='busy')recent(s,data)
+}
+class ProtocolError extends Error{}
+function check(s){
+ if(!s||!Object.prototype.hasOwnProperty.call(stages,s.phase))throw new ProtocolError('电脑返回未知状态，请核对测试工具版本。');
+ if(s.phase==='busy'||s.phase==='idle')return;
+ const ints=[s.completed,s.total,s.verified];
+ if(!ints.every(x=>Number.isInteger(x)&&x>=0)||s.total>27||s.completed>s.total||s.verified>s.completed)
+  throw new ProtocolError('进度数据不完整，请在电脑上核对任务。');
+ if(s.phase==='measuring'&&(!validJob(s.job)||s.completed>=s.total))
+  throw new ProtocolError('电脑未下发有效测量参数，已暂停发包。')
+}
+async function post(op){
+ const result=op==='result',body=result?{client,data:pending}:{op,client};
+ if(op==='start')body.plan=starting;
+ if(op==='retry')body.id=retry;
+ const ctrl=new AbortController(),alarm=setTimeout(()=>ctrl.abort(),5000);
+ try{
+  const r=await fetch(result?'result':'control',{method:'POST',cache:'no-store',redirect:'error',
+   headers:{'X-CL-Lab':'pulse','Content-Type':'application/json'},body:JSON.stringify(body),signal:ctrl.signal});
+  if(r.status>=500)throw Error('temporary');
+  if(r.status!==200)throw new ProtocolError('电脑未接受操作（HTTP '+r.status+'）。请核对任务和测试地址，必要时用终端最新地址重新扫码。');
+  const raw=await r.text();
+  let s;try{s=JSON.parse(raw)}catch{throw new ProtocolError('电脑响应无效，请核对热点和测试地址。')}
+  check(s);return s
+ }finally{clearTimeout(alarm)}
+}
+function queue(delay=0){
+ clearTimeout(timer);
+ if(active()&&!sending&&!failed)timer=setTimeout(sync,delay)
+}
+function offlineMessage(){
+ if(disconnected===null)disconnected=Date.now();
+ const sec=Math.floor((Date.now()-disconnected)/1000);
+ text('status',stopping?'等待停止确认':pending?'正在重发本轮结果':'等待重新连接');
+ text('state',sec+' 秒');
+ text('message',pending?'完整结果暂存在本页，重连后自动补交，请勿关页。':'切换时连接可能短暂中断，自动重连中…');
+ text('err',sec>=30?'请检查 iPhone 和电脑是否仍连同一个 C5 热点。若地址有变，请用终端最新地址重新扫码。':'')
+}
+// Only one state-changing request at a time. A completed report is always
+// resubmitted with the same id until the server acknowledges it. A start
+// request is never replayed automatically, even after a lost response.
+async function sync(){
+ if(sending||!active()||failed)return;
+ if(!(owner=claim())){otherTab();return}
+ sending=true;clearTimeout(timer);
+ const op=checking?'status':pending?'result':stopping?'stop':retry?'retry':starting?'start':'status';
+ let delay=2000;
+ try{
+  const s=await post(op);
+  if(!owner||leaving)return;
+  disconnected=null;
+  // A 4xx can mean the old job expired during a long outage. On explicit
+  // reconnect, ask the coordinator which job (if any) is still valid.
+  if(checking){
+   checking=false;
+   if(pending&&(s.phase!=='measuring'||s.job.id!==pending.id))pending=null
+  }
+  const saved=op==='result'?pending:null;
+  if(saved)pending=null;
+  if(op==='retry'||op==='stop')retry=null;
+  if(op==='stop'||terminal(s)||s.phase==='busy')stopping=false;
+  if(terminal(s)||s.phase==='busy')retry=null;
+  starting=null;persist();render(s,saved);
+  if(terminal(s)){delay=null;return}
+  if(s.phase==='busy')return;
+  if(stopping||pending){delay=0;return}
+  if(op!=='status'){delay=s.phase==='ready'||s.phase==='measuring'?0:2000;return}
+  if(s.phase!=='measuring'||!active())return;
+  // A reload during a round should ask for a retry, not commit a fragment.
+  retry=s.job.id;persist();
+  try{
+   const data=await measure(s.job);
+   if(!owner||!active()||stopping)return;
+   pending=data;retry=null;persist();
+   text('status','保存与核验');text('message','等待电脑确认本轮结果。');delay=0
+  }catch(e){
+   if(!owner)return;
+   text('status','本轮中断');text('message',e.message+' 将与电脑重新同步。')
+  }
+ }catch(e){
+  if(!owner)return;
+  starting=null;
+  if(e instanceof ProtocolError){
+   failed=true;stopping=false;persist();
+   text('status','需要检查');text('err',e.message);
+   text('message',pending?'本轮结果尚未获确认，请保留此页面。':'已暂停自动测量。');
+   buttons()
+  }else offlineMessage()
+ }finally{
+  sending=false;
+  if(owner&&delay!==null)queue(stopping&&!disconnected?0:delay)
+ }
+}
+$('start').onclick=()=>{
+ if(!owner||sending||failed||starting||!terminal(state)||!active())return;
+ starting=$('plan').value;retry=null;stopping=false;persist();
+ $('recent').replaceChildren();$('results').hidden=$('finish').hidden=true;
+ text('count','0 / '+plans[starting][0]);text('verified','已核验 0 轮');$('progress').style.width='0%';
+ text('status','提交计划');text('message','等待电脑核对热点配置。');text('err','');
+ buttons();queue()
+};
+$('stop').onclick=()=>{
+ if(!owner||stopping||state?.phase==='busy'||terminal(state))return;
+ if(failed)pending=null; // server explicitly rejected the submitted report
+ checking=false;stopping=true;failed=false;persist();interrupt('手动停止。');
+ text('status','正在停止');buttons();queue()
+};
+$('resume').onclick=()=>{failed=false;checking=!!pending;buttons();queue()};
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){clearTimeout(timer);interrupt('页面进入后台，未完成的本轮已作废。')}
+ else queue()
+});
+window.addEventListener('pagehide',()=>{leaving=true;clearTimeout(timer);interrupt('已离开页面。');release()});
+window.addEventListener('pageshow',()=>{leaving=false;queue()});
+window.addEventListener('offline',()=>interrupt('网络已断开。'));
+window.addEventListener('online',()=>queue());
+preview();queue();
+</script></body></html>

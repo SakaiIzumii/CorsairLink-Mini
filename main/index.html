@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="same-origin"><title>CorsairLink Mini · 热点管理</title>
+<style>
+:root{color-scheme:dark;--bg:#0a1015;--panel:#141d25;--alt:#1a2731;--fg:#f4f4ef;--sub:#a2b3c0;--edge:#2a3844;--gold:#ecc496;--action:#f1cca2;--on:#201c18;--mint:#78dfc1;--blue:#98bfff;--red:#ffa188;--glow:#253645}
+:root.light{color-scheme:light;--bg:#f2f4f5;--panel:#fff;--alt:#f4f7f9;--fg:#142633;--sub:#526674;--edge:#d9e2e7;--gold:#875613;--action:#193e4b;--on:#fff;--mint:#006d56;--blue:#325ca1;--red:#a73a25;--glow:#f0e5d6}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;font:14px/1.48 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;color:var(--fg);-webkit-text-size-adjust:100%}
+main{max-width:620px;min-width:0;margin:auto;padding:17px 15px max(23px,env(safe-area-inset-bottom));background:var(--bg)}
+h1,h2,h3,p{margin:0}h2{font-size:15px;letter-spacing:.015em;font-weight:610}h3{font-size:13px}
+small,.sub,footer,.help{font-size:12px;color:var(--sub)}.help{line-height:1.65;margin-top:9px}
+button,a,input,select{font:inherit;color:inherit;min-width:0}button,a{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--panel);border:1px solid var(--edge);padding:11px 14px;font-weight:550;text-decoration:none;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active,a:active{opacity:.75}button:disabled,a[aria-disabled=true]{opacity:.48;cursor:default;pointer-events:none}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+[hidden],:empty.help,.notice:empty,.error:empty{display:none!important}
+svg{display:block;flex-shrink:0}button svg,a svg{height:18px;width:18px}
+.row,header,.brand,.toolbar,.actions,.tag{display:flex;align-items:center;justify-content:space-between;gap:9px}
+header{margin:0 1px 12px}.brand{font-size:12px;letter-spacing:1.85px;font-weight:650;gap:8px}.brand svg{color:var(--gold)}.brand small{letter-spacing:.8px;font-size:9px;border:1px solid var(--edge);padding:2px 5px;border-radius:5px}
+.toolbar{gap:2px}.tool{color:var(--sub);padding:9px;border:0;background:transparent}.tool[aria-pressed=true]{color:var(--gold)}
+.hero{border:1px solid var(--edge);border-radius:19px;padding:15px 17px;background:linear-gradient(120deg,var(--glow),var(--panel) 88%);position:relative;overflow:hidden}
+.hero:before{content:"";position:absolute;pointer-events:none;top:-25px;right:-28px;width:160px;height:200px;opacity:.12;background:repeating-radial-gradient(ellipse at center,transparent 0 8px,var(--gold) 8px 9px);transform:rotate(36deg) scaleX(.88)}
+.hero>*{position:relative}
+.tag{font-size:12px;color:var(--mint);font-weight:600;gap:7px}.tag:before,.dot{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor}
+.tag.bad,.bad,.error{color:var(--red)}
+h1{font-size:27px;font-weight:600;letter-spacing:-.65px;line-height:1.25;margin:7px 0 6px;overflow-wrap:anywhere}
+#radio{color:var(--sub);font-size:12px;word-spacing:1px}#activeMode{color:var(--gold);font-size:12px;white-space:nowrap}
+nav{display:flex;justify-content:space-between;gap:6px;border-bottom:1px solid var(--edge);margin:4px 1px 13px}
+nav button{min-height:44px;flex:1;font-size:14px;padding:12px 3px 10px;color:var(--sub);background:transparent;border:none;border-bottom:2px solid transparent;border-radius:0}nav button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+.card,.notice{padding:15px;margin:0 0 12px;border:1px solid var(--edge);border-radius:17px;background:var(--panel)}
+.notice{margin:10px 0;color:var(--gold);overflow-wrap:anywhere;font-size:13px}.notice button{margin-top:10px;width:100%}
+#trial{border-color:var(--gold)}#trialText{font-size:14px;font-weight:600}
+#trial .actions{margin:0;align-items:stretch}#trial button{white-space:normal;padding:10px 5px}
+#revert{color:var(--red);border-color:var(--red)}#trialRadio{color:var(--fg);font-variant-numeric:tabular-nums}
+#clients{margin-top:3px}.client{position:relative;display:flex;align-items:center;padding-top:10px;gap:10px}
+.client+.client{padding-top:13px}.num{width:32px;height:32px;display:grid;place-items:center;color:var(--tint);background:var(--bg);border:1px solid var(--edge);border-radius:50%;font-size:12px;font-weight:650}
+.grow{flex:1;min-width:0}.grow small{display:block;overflow-wrap:anywhere;margin-top:1px;font-size:11px}
+.client button{padding:0;justify-content:start;max-width:100%;text-align:left;border:0;font-weight:550}
+.client button span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.client button svg{width:13px;color:var(--sub)}
+.signal{font-size:13px;font-weight:550;color:var(--tint);white-space:nowrap;display:flex;align-items:center;gap:6px}.bars{display:inline-flex;align-items:end;gap:2px;height:14px}.bars i{width:3px;border-radius:2px;background:currentColor}.bars i.dim{opacity:.18}
+.chart{position:relative;margin:15px 3px 0 0;padding-left:28px}.chart svg{width:100%;height:78px;overflow:visible}
+.axis{position:absolute;left:0;top:-7px;height:93px;display:flex;flex-direction:column;justify-content:space-between;color:var(--sub);font-size:10px}
+.scale{font-size:10px;color:var(--sub);margin-top:6px}.flag{color:var(--gold);font-size:12px;padding:7px 10px;min-height:35px;background:var(--alt);border-radius:10px;gap:5px}.flag svg{width:14px;height:14px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:13px}.stats div{font-size:11px;color:var(--sub)}
+.stats b{display:block;font-size:21px;overflow-wrap:anywhere;font-weight:550;line-height:1.3;margin-top:3px;color:var(--gold)}
+.line{border-top:1px solid var(--edge);padding-top:10px;margin-top:10px;font-size:13px}.line>span:first-child{color:var(--sub)}.line>span:last-child{text-align:right}
+#insight{border-left:3px solid var(--mint)}#insight.caution{border-left-color:var(--gold)}
+.event{font-size:13px;padding:8px 0 8px 12px;position:relative;border-left:1px solid var(--edge);margin-left:4px}
+.event:before{content:"";position:absolute;top:14px;left:-4px;width:7px;height:7px;background:var(--gold);border-radius:50%}
+.event small{white-space:nowrap}.event.mark{color:var(--gold)}
+.actions{margin-top:13px}.actions>*{min-height:46px;flex:1;white-space:nowrap;font-size:14px}
+.solid{color:var(--on);background:var(--action);border-color:transparent}
+footer{text-align:center;font-size:11px;padding:14px 0 2px}
+label,.label{display:block;margin:14px 0 0;font-size:13px;color:var(--sub)}
+input:not([type=radio]):not([type=checkbox]),select{display:block;width:100%;font-size:16px;margin:6px 0 0;border:1px solid var(--edge);border-radius:10px;padding:11px;background:var(--bg);color:var(--fg)}
+input[type=file]{font-size:12px!important}input[type=checkbox]{height:20px;width:20px;accent-color:var(--mint);flex-shrink:0}
+.options{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:11px 0 7px}
+.options.four{grid-template-columns:repeat(4,1fr)}
+#profiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;font-size:13px}
+@media(min-width:550px){#profiles{grid-template-columns:repeat(6,minmax(0,1fr))}}
+#profiles label:last-child,#pace20{grid-column:1/-1}
+#profiles span{min-height:44px;line-height:22px}
+.options input:disabled+span{opacity:.5;cursor:default}
+#profiles label{min-width:0;font-size:inherit}
+#presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#presets button{display:block;white-space:normal;padding:11px 4px;font-weight:620;min-height:65px;line-height:1.35}
+#presets button[aria-pressed=false] small{color:var(--sub)}
+#presets #pace20[aria-pressed=false]:enabled{color:var(--mint);border-color:var(--mint)}
+#presets #pace20[aria-pressed=false]:enabled small{color:inherit}
+@media(max-width:365px){#presets{gap:6px}#presets button{font-size:13px}}
+#wireless{grid-template-columns:repeat(4,minmax(0,1fr))}
+#wireless label{min-width:0}
+@media(max-width:355px){#wireless{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#presets button small{display:block;color:inherit;font-size:11px;font-weight:400;margin-top:4px}
+#presets button[aria-pressed=true]{background:var(--action);color:var(--on);border-color:transparent}
+#presets button[aria-pressed=false]{background:var(--alt)}
+#trialPreset{margin-top:10px}
+.incident small{white-space:nowrap}
+.incident .txDelta{color:var(--mint);margin-top:5px}
+.options label{position:relative;display:flex;align-items:center;justify-content:center;margin:0}
+.options input{position:absolute;opacity:0;width:100%;height:100%;cursor:pointer;margin:0}
+.options span{width:100%;padding:10px 2px;text-align:center;background:var(--bg);border-radius:10px;display:block;border:1px solid var(--edge)}
+.options input:checked+span{border-color:var(--gold);color:var(--gold);background:var(--alt)}
+.options input:focus-visible+span{outline:2px solid var(--blue)}
+#wireless small{display:block;color:inherit;margin-top:2px;font-size:11px}
+.toggle{color:var(--fg);font-size:14px}.toggle small{display:block;margin-top:4px}
+form .solid,button.wide{width:100%;margin-top:15px}.error{font-size:13px;margin-top:9px;overflow-wrap:anywhere}
+details summary{cursor:pointer;font-size:13px;color:var(--gold);margin-top:10px}
+progress{display:block;width:100%;accent-color:var(--mint);margin-top:12px}
+dialog{width:min(355px,92vw);border-radius:20px;background:var(--panel);color:var(--fg);border:1px solid var(--edge);padding:21px;box-shadow:0 18px 80px #0005;margin:auto}
+dialog::backdrop{background:#04090ebe;backdrop-filter:blur(4px)}
+dialog h2{font-size:19px}dialog p{line-height:1.7;color:var(--sub);margin:10px 0 18px;overflow-wrap:anywhere}
+@media(max-width:365px){main{padding:13px 10px}.card{padding:12px}.brand{gap:5px;letter-spacing:1.2px}.actions>*{padding:10px 5px;font-size:13px}.stats b{font-size:18px}.signal{font-size:12px}.bars{display:none}.hero{padding:14px}.toolbar .tool{padding:8px}.hero .row{gap:5px}#radio{word-spacing:0;font-size:11px}.tag{font-size:11px}.brand small{display:none}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="power" viewBox="0 0 24 24"><path d="M12 2v10M6 5.5a9 9 0 1 0 12 0"/></symbol>
+<symbol id="reload" viewBox="0 0 24 24"><path d="M21 5v6h-6M20.7 11a9 9 0 1 0-1.7 6"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v5h18v-5"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="m4 16 12-12 4 4-12 12H4zM14 6l4 4"/></symbol>
+<symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5zM12 6v6m-3-3h6"/></symbol>
+</defs></svg>
+<main>
+<header><div class="brand"><svg width="28" height="27" viewBox="0 0 30 28" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 2 28 14 15 26 2 14Z M8 14l7-6 7 6-7 6Z M15 0v28"/></svg>CORSAIRLINK <small>MINI</small></div>
+<div class="toolbar"><button class="tool" id="refresh" aria-label="立即刷新"></button><button class="tool" id="theme" aria-label="切换明暗"></button></div></header>
+<div class="hero">
+<div class="row"><span class="tag" id="live" role="status">正在读取</span><small id="up">—</small></div>
+<h1 id="ssid">CorsairLink</h1><div class="row"><span id="radio">5 GHz · 仅局域网</span><span id="activeMode"></span></div>
+</div>
+<div class="notice" hidden id="labStatus" role="status"></div>
+<div class="notice" hidden id="trial"><div id="trialText"></div>
+<div id="trialRadio" class="help"></div>
+<div class="actions"><button id="keep" class="solid">保留新设置</button><button id="revert">撤回并重启</button></div></div>
+<div class="notice" role="status" id="hint"></div>
+<nav><button data-tab="home" aria-pressed="true">概览</button><button data-tab="diag" aria-pressed="false">诊断</button><button data-tab="settings" aria-pressed="false">调校</button><button data-tab="service" aria-pressed="false">维护</button></nav>
+<div id="home">
+<section class="card"><div class="row"><h2>接入设备</h2><small id="count"></small></div><div id="clients"></div>
+<p class="help">设备旁显示协议能力和协商带宽（如可读），不代表实际网速。接入热点不等于已建立 CarPlay 会话。</p></section>
+<section class="card"><div class="row"><h2>信号走势 <small> · dBm</small></h2><button id="mark" class="flag" disabled>标记卡顿</button></div>
+<div class="chart"><div class="axis"><span>−30</span><span>−60</span><span>−90</span></div>
+<svg viewBox="0 0 300 75" preserveAspectRatio="none" role="img" aria-label="近三分钟设备信号走势"><path d="M0 0H300 M0 37.5H300 M0 75H300" stroke="var(--edge)" stroke-dasharray="3 3" fill="none"/><g id="paths"></g></svg>
+<div class="row scale"><span>3 分钟前</span><span>90 秒前</span><span>现在</span></div></div>
+<div id="diskHint" role="status" style="margin-top:9px;font-size:14px"></div><p class="help" id="chartTip">每 2 秒在板上记录一次，关闭页面也会继续。</p></section>
+<section class="card"><div class="row"><h2>首次就绪时间</h2><small>单位：秒</small></div><div class="stats"><div>热点启动<b id="ap">—</b></div><div>地址服务<b id="dhcp">—</b></div><div>双端关联<b id="two">—</b></div><div>双端获址<b id="paired">—</b></div></div>
+<p class="help">从应用计时器开始，不含完整上电引导。</p></section>
+</div>
+<div id="diag" hidden>
+<section class="card"><div class="row"><h2>无线发送</h2><small id="txQueues">—</small></div>
+<div class="line row"><span>启动 / 设置后上限</span><span id="txLimit">—</span></div>
+<div id="txLiveRow" class="line row" hidden><span>最近回读上限</span><span id="txLive">—</span></div>
+<div id="txRequestRow" class="line row" hidden><span>驱动请求上限</span><span id="txRequest">—</span></div>
+<div id="csRow" class="line row" hidden><span>动态载波侦听</span><span id="csState">—</span></div>
+<div class="line row"><span>成功 / 完成</span><span id="txDone">—</span></div>
+<div class="line row"><span>重试 / 超时</span><span id="txRetry">—</span></div>
+<div class="line row"><span>发送内存不足</span><span id="txMem">—</span></div>
+<p class="help" id="txExplain"></p>
+<p class="help">功率上限来自驱动，并非实测辐射功率。发送计数按队列汇总，不能换算丢包率或 CarPlay 帧数。双端接入时约每 500 ms 采样，单端约每 2 秒。重试峰值是单个采样区间的增量，不是每秒速率。</p></section>
+<section class="card" id="rxCard" hidden>
+<div class="row"><h2>无线接收</h2><small>本次启动</small></div>
+<div class="line row"><span>缓冲满 / FIFO 溢出</span><span id="rxFull">—</span></div>
+<div class="line row"><span>FCS 校验错误</span><span id="rxFcs">—</span></div>
+<p class="help" id="rxStatus"></p>
+<p class="help">仅累计本次启动的有效采样窗口。驱动统计为实验读数，不代表投屏丢包率。</p>
+</section>
+<section class="card" id="cpuCard" hidden>
+<div class="row"><h2>处理器</h2><small id="cpuClock">—</small></div>
+<div class="line row"><span>最近窗口空闲占比</span><span id="cpuIdle">—</span></div>
+<div class="line row"><span>双端接入最低空闲占比</span><span id="cpuFloor">—</span></div>
+<p class="help">按本次启动的空闲任务运行时间统计，不等于 CPU 实际负载。未采集时显示「—」。</p>
+</section>
+<section class="card" id="resources" hidden>
+<div class="row"><h2>管理与记录</h2><small>本次启动</small></div>
+<div class="line row"><span>管理与报告缓冲</span><span id="bufferPlacement">—</span></div>
+<div class="line row"><span>非关键日志推迟保存</span><span id="deferCount">—</span></div>
+<p class="help">外部缓冲用于管理和报告，不是无线收发缓冲。推迟次数不是丢失记录数，拔电前请确认最新标记已完整保存。</p>
+</section>
+<section class="card" id="radioPeak" hidden>
+<div class="row"><h2>本次重试峰值</h2><small id="peakSpan"></small></div>
+<div class="line row"><span>队列</span><span>重试 / 等 ACK 失败</span></div>
+<div class="line row"><span>BE · 普通</span><span id="peakBE">—</span></div>
+<div class="line row"><span>VI · 视频优先级</span><span id="peakVI">—</span></div>
+<p class="help bad" id="peakWarning"></p>
+<p class="help">取本次开机重试合计最高的快速采样区间。毫秒数是采样时长，不是投屏延迟。队列不代表具体设备或应用，「—」表示读数不可用。</p>
+</section>
+<section class="card" id="flight"><div class="row"><h2>断电记录</h2><small id="diskCount">—</small></div>
+<div class="line" id="diskState"></div><div class="help" id="diskWhen"></div><p class="help" id="diskDetail"></p>
+<div id="diskList"></div>
+<p class="help">最近 6 次有记录的启动，含本次，满后覆盖最早一条。双端接入、异常或手动标记后自动保存。时间为该次启动后的相对时间。导出报告包含历史详情，未写入的尾段断电会丢失。</p></section>
+<section class="card" id="insight"><h2 id="noticeTitle">本次观察</h2><p class="help" id="advice"></p></section>
+<section class="card"><div class="row"><h2>事件快照</h2><small id="captureCount">0 / 12</small></div>
+<div id="incidents"></div>
+<p class="help">信号、连接、采样、重试、发送异常或内存压力可触发自动快照。每次汇总前 12 秒和后 8 秒，保留本次启动最近 8 次自动及 4 次手动记录。事件前后的秒数是有效统计时长，不是延迟。「—」表示没有有效计数。重试不等于丢包，热点不能直接判断画面是否卡顿。</p></section>
+<section class="card"><h2>无线与运行状态</h2>
+<p class="help">双端测速：Mac 与手机接入热点，运行 LinkCheck，扫码后点一次开始。无需切换档位，报告自动保存在 Mac。</p>
+<div class="line row"><span>启动原因</span><span id="reset">—</span></div>
+<div class="line row"><span>无线设置</span><span id="requested"></span></div>
+<div class="line row"><span>热点带宽回读</span><span id="apWidth"></span></div>
+<div class="line row"><span>主 / 副信道</span><span id="channelPair"></span></div>
+<p class="help">回读的是热点驱动配置，不是每台设备实际协商的带宽或速率。</p>
+<div class="line row"><span>协议标志</span><span id="proto">—</span></div>
+<div class="line row"><span>副信道方向</span><span id="side">—</span></div>
+<div class="line row"><span>无线核验</span><span id="radioReason">—</span></div>
+<div class="line row"><span>在线 / 已见租约</span><span id="leaseCount">—</span></div>
+<div class="line row"><span>离线 / 手动标记</span><span id="drops">—</span></div>
+<div class="line row"><span>空闲 / 历史最低</span><span id="heap">—</span></div>
+<div class="line row"><span>最大连续空闲块</span><span id="largest">—</span></div>
+<div class="line row"><span>最大采样迟到</span><span id="lag">—</span></div>
+<div class="line row"><span>迟到超 100 ms / 读取失败</span><span id="late">—</span></div>
+<div class="line row"><span>地址服务</span><span id="dhState">—</span></div>
+<div class="line row"><span>缓冲参数</span><span id="buffers">—</span></div>
+<p class="help">缓冲依次是静态接收、动态接收上限、动态发送上限、接收 BA 窗口。内存为片内可按字节分配的堆。采样迟到是板端任务调度延迟，不是网络延迟。</p></section>
+<section class="card"><div class="row"><h2>最近事件</h2><small>本次启动 · 最多 48 条</small></div><div id="events" style="margin-top:10px"></div>
+<p class="help">断开原因是驱动上报值，不能单独定性为干扰。设备每次重新接入都会获得新编号。</p></section>
+<section class="card"><div class="row"><h2>热重启摘要</h2><small>最多 3 次</small></div><div id="previous"></div><p class="help">此栏仅靠热重启保留。断电后的记录请看上方「断电记录」。</p></section>
+</div>
+<div id="settings" hidden>
+<form id="net" autocomplete="off">
+<section class="card"><div class="row"><h2>投屏预设</h2><small>5 GHz · 保留主信道</small></div>
+<div class="actions" id="presets">
+<button id="pace20" type="button" aria-pressed="false" disabled>低延迟 · AC 20 MHz<small>a/n/ac · 收发 80 / 40</small></button>
+<button id="sprint20" type="button" aria-pressed="false" disabled>冲刺 · AC 20 MHz<small>a/n/ac · 收发 80 / 48</small></button>
+<button id="ac20" type="button" aria-pressed="false" disabled>AC · 20 MHz<small>a/n/ac · 收发 64 / 40</small></button>
+<button id="daily20" type="button" aria-pressed="false" disabled>实时 · 20 MHz<small>a/n · 收发 64 / 40</small></button>
+<button id="fast20" type="button" aria-pressed="false" disabled>极速 · 20 MHz<small>a/n · 收发 64 / 64</small></button>
+</div>
+<p class="help" id="presetHint" role="status"></p>
+<button id="trialPreset" class="solid" type="submit" hidden disabled>试用新设置</button></section>
+<section class="card"><div class="row"><h2>无线模式</h2><small>5 GHz · 中国大陆</small></div>
+<div class="options" id="wireless" role="radiogroup" aria-label="无线模式">
+<label><input name="mode" type="radio" value="ac"><span>AC<small>20 MHz</small></span></label>
+<label><input name="mode" type="radio" value="mixed"><span>混合<small>20 MHz</small></span></label>
+<label><input name="mode" type="radio" value="legacy" checked><span>兼容<small>20 MHz</small></span></label>
+<label><input name="mode" type="radio" value="ht40"><span>高吞吐<small>40 MHz</small></span></label>
+</div><p class="help" id="modeTip"></p>
+<div class="line row"><h2>主信道</h2><small id="pairTip"></small></div>
+<div class="options four" id="channels" role="radiogroup" aria-label="主信道">
+<label><input name="channel" type="radio" value="149" checked><span>149</span></label>
+<label><input name="channel" type="radio" value="153"><span>153</span></label>
+<label><input name="channel" type="radio" value="157"><span>157</span></label>
+<label><input name="channel" type="radio" value="161"><span>161</span></label></div>
+<p class="help">重启后试用 120 秒。40 MHz 配对为 149 + 153 或 157 + 161。终端可能只用 20 MHz。</p>
+<div class="line row"><h2>收发缓冲</h2><small>重启后生效</small></div>
+<div class="options" id="profiles" role="radiogroup" aria-label="缓冲方案">
+<label><input name="profile" type="radio" value="stock"><span>基准</span></label>
+<label><input name="profile" type="radio" value="balanced"><span>均衡</span></label>
+<label><input name="profile" type="radio" value="burst"><span>大缓冲</span></label>
+<label><input name="profile" type="radio" value="turbo"><span>极速</span></label>
+<label><input name="profile" type="radio" value="realtime" checked><span>实时</span></label>
+<label><input name="profile" type="radio" value="sprint" disabled><span>冲刺</span></label>
+<label><input name="profile" type="radio" value="pace" disabled><span>低延迟</span></label>
+</div><p class="help" id="profileTip"></p>
+<label class="toggle line row"><span>不下发默认网关<small>仅供手机蜂窝上网异常时对比。有些车机会离开该网络，DNS 仍可能下发。</small></span><input id="local" type="checkbox"></label>
+</section>
+<section class="card"><h2>热点与确认</h2>
+<label>热点名称<input id="name" required pattern="[A-Za-z0-9_\-]{1,31}" maxlength="31" autocapitalize="off" spellcheck="false"></label>
+<label>新 Wi-Fi 密码<input id="pass" type="password" autocomplete="new-password" placeholder="留空则保持不变" minlength="8" maxlength="40" pattern="[A-Za-z0-9_\-]{8,40}"></label>
+<p class="help">名称 1–31 位，密码 8–40 位。支持字母、数字、短横线和下划线。</p>
+<p class="help" id="trialTip">改网络无需管理码，请只让可信设备接入。重启后 120 秒内重新接入，可保留或立即撤回。未确认会自动重启并恢复原设置。</p>
+<div class="error" role="alert" id="err"></div><button id="save" class="solid" disabled>试用新设置</button></section></form>
+</div>
+<div id="service" hidden>
+<section class="card"><h2>后台与记录</h2>
+<label class="toggle line row"><span>暂停自动刷新<small>只影响本页。板端继续记录，点右上角可手动更新。</small></span><input id="quiet" type="checkbox"></label>
+<p class="help">共享报告不含热点名称、IP、MAC、设备备注、Wi-Fi 密码。包含本次事件、近 3 分钟采样、热重启摘要和最近 6 次断电记录。</p></section>
+<section class="card"><div class="row"><h2>本地固件升级</h2><small id="slot"></small></div>
+<p class="help" id="otaTip">升级和保留新版无需管理码。仅接受同一签名的更高版本 OTA 应用包，不要上传 USB 合并镜像。请驻车、稳定供电，仅保留本机接入。</p>
+<form id="ota" autocomplete="off">
+<label id="imageLabel">OTA 文件<input type="file" id="file" accept=".bin" required></label>
+<p class="help" id="otaStatus"></p><progress id="progress" hidden max="100"></progress>
+<div class="error" id="otaError" role="alert"></div><button id="upgrade" disabled>验证并升级</button>
+</form>
+<details><summary>升级中断怎么办？</summary><p class="help">写入备用分区，验签通过才切换。新版本启动后须在 180 秒内重新连接，刷新本页并点击「确认保留新版」；未确认重启将尝试回退上一有效版本。未上板验证前，请保留 USB 备份。</p></details>
+</section>
+</div>
+<div class="actions"><a id="export" href="/report.json" download="CorsairLink-AP.json" aria-disabled="true">导出报告</a><button id="restart" class="solid" disabled>重启热点</button></div>
+<footer id="foot">CorsairLink Mini　·　192.168.50.1</footer>
+<dialog id="dialog"><h2 id="ask"></h2><p id="explain"></p><input hidden id="alias" maxlength="18" aria-label="设备备注"><div class="actions"><button id="cancel">取消</button><button class="solid" id="ok">确认重启</button></div></dialog>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const text = (id,v) => $(id).textContent = v;
+const icon = id => '<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#'+id+'"/></svg>';
+for(const [k,v] of Object.entries({refresh:'reload',theme:'sun',export:'down',restart:'power',mark:'bookmark'})) $(k).insertAdjacentHTML('afterbegin',icon(v));
+const demo = !!window.simulator;
+const labels={stock:'基准',balanced:'均衡',burst:'大缓冲',turbo:'极速',realtime:'实时',sprint:'冲刺',pace:'低延迟'};
+const descriptions={
+ stock:'10 / 32 / 32 / 6。接近 SDK 默认缓冲，占用较少。用来和均衡档对照。',
+ balanced:'16 / 40 / 40 / 12。保留旧均衡档，用于比较短时突发与内存余量。',
+ turbo:'25 / 64 / 64 / 25。沿用 0.6 的极速缓冲，能容纳更多待发送数据，排队时间也可能更长。',
+ pace:'30 / 80 / 40 / 30。保留冲刺的接收缓冲和聚合窗口，发送缓冲上限从 48 降到 40，减少排队空间。双端稳定接入时，管理页通常每 60 秒刷新一次。',
+ sprint:'30 / 80 / 48 / 30。提高接收缓冲与聚合窗口，占用更多片内内存。双端稳定接入时，管理页通常每 60 秒刷新一次。',
+ realtime:'25 / 64 / 40 / 25。接收缓冲与极速相同，降低动态发送缓冲上限，尝试减少积压。双端接入后，管理页通常每 20 秒刷新一次。',
+ burst:'22 / 48 / 48 / 22。测试大突发时使用。内存占用更高，也可能增加排队延迟。'
+};
+const modeNames={ac:'AC 20 MHz',mixed:'混合 20 MHz',legacy:'兼容 20 MHz',ht40:'高吞吐 40 MHz'};
+const modeOf=s=>s.ht40?'ht40':s.legacy?'legacy':s.ac?'ac':'mixed';
+const expectedMask=s=>({legacy:20,ht40:20,ac:52,mixed:116})[modeOf(s)];
+function radioCheck(s){
+ if(s.radioReason!=='ok')return s.radioReason||'unavailable';
+ if(s.protocols!==expectedMask(s))return 'protocol';
+ if(s.width!==(s.ht40?40:20))return 'width';
+ if(!s.ht40&&(s.rawSide||s.secondary))return 'side';
+ if(s.ht40&&s.secondary&&s.secondary!==pairChannel(s.channel))return 'side';
+ return 'ok'
+}
+const pairChannel=ch=>({149:153,153:149,157:161,161:157})[ch];
+const readWidth=s=>s.width===20||s.width===40?s.width+' MHz':'未报告';
+const radioReasons={ok:'通过',protocol:'协议标志不匹配',width:'带宽不匹配',channel:'主信道不匹配',side:'副信道方向不匹配',band:'频段不匹配',unavailable:'驱动读数不可用'};
+const reasonLabel=s=>radioReasons[radioCheck(s)]||'未获得核验结果';
+const paceCapable=s=>!!s&&typeof s.ac==='boolean'&&typeof s.version==='string'&&(s.version==='1.0.0'||newer(s.version,'1.0.0'));
+const sprintCapable=s=>!!s&&typeof s.ac==='boolean'&&typeof s.version==='string'&&(s.version==='0.9.0'||newer(s.version,'0.9.0'));
+const labActive=s=>!!(s&&(s.lab||s.labId));
+const sideLabel=s=>['未报告 (0)','上方 (1)','下方 (2)'][s.rawSide]||'未知 ('+(s.rawSide??'—')+')';
+const protocolLabel=s=>proto(s.protocols)+' ('+(s.protocols??'—')+')';
+const rawRadio=s=>'CH '+s.channel+' · '+readWidth(s)+' · 协议 '+protocolLabel(s)+' · 副信道 '+sideLabel(s);
+function radioNote(s){
+ if(radioCheck(s)!=='ok')return modeNames[modeOf(s)]+' 核验未通过：'+reasonLabel(s)+'。'+
+  (radioCheck(s)==='protocol'?'预期 '+proto(expectedMask(s))+' ('+expectedMask(s)+')。':'')+
+  (s.trial?'请刷新复查或立即撤回。':'请核对驱动回读。');
+ if(s.ht40&&!s.secondary)return '未观察到副信道，终端可能仍以 20 MHz 工作。';
+ return ''
+}
+const causes={power:'上电或硬件复位',software:'软件重启',brownout:'欠压复位',glitch:'电源波动',watchdog:'看门狗',panic:'程序异常',other:'其他'};
+const names={seen:'设备表补录接入',absent:'连续三次未见，移出设备表',ap:'热点启动',dhcp:'地址服务就绪',join:'接入热点',leave:'离开热点',lease:'分配 IP',stop:'热点停止',mark:'手动标记',retry:'重试增多',txerr:'发送异常',heap:'内存压力',rescue:'临时恢复配置',full:'设备表已满'};
+const errors={recording:'正在保存行程，稍等几秒再升级。',retry:'刚才的写入未通过校验或被中断，请等 30 秒再试。',stale:'热点已重启，请刷新页面并重新确认操作。',lab:'自动测试中，请先在电脑端停止测试。',origin:'请从 192.168.50.1 打开本地管理页。',busy:'设备准备重启，稍后重连。',network:'设置未写入，请检查格式及是否有改动。',radio:'当前未通过无线回读检查，设置尚未保留。请等两端接入后重试，超时将自动回退。',expired:'试用即将结束，请重新连接后查看状态。','mark-rate':'已标记，请稍后再操作。',trial:'请先完成当前试用。',commit:'保存失败，即将恢复上一配置。',format:'请选择 OTA 应用包。',size:'文件长度不符合 OTA 格式。',image:'应用、机型或版本不符，必须是更高版本。',read:'传输中断，未切换固件。',flash:'写入失败，请保留备份。',signature:'验签或完整性校验失败，未切换固件。',slot:'当前分区不能升级。',clients:'请断开其他设备，仅保留本机接入。'};
+errors['radio-memory']='片内内存不足，当前设置未保留。可立即撤回并重启，改用实时缓冲。';
+for(const [k,v] of Object.entries(radioReasons))errors['radio-'+k]='无线回读检查未通过：'+v+'。请复查或立即撤回。';
+let state=null, online=false, pending=false, reading=false, aliases={}, formKey='', lastRefresh=0, afterBoot=false, pageName='home', markUntil=0,markWatchUntil=0;
+let tones=new Map();
+const tint=id=>['var(--mint)','var(--gold)','var(--blue)','var(--red)'][tones.get(id)??((id+3)%4)];
+function colors(s){
+ const live=s.stations.map(d=>d.id),used=new Set(live.map(id=>tones.get(id)));
+ const inGraph=new Set(live);
+ for(const p of s.points)for(let j=4;j<p.length;j+=2)inGraph.add(p[j]);
+ for(const id of tones.keys())if(!inGraph.has(id))tones.delete(id);
+ for(const id of live)if(!tones.has(id)){
+  const k=[0,1,2,3].find(i=>!used.has(i));tones.set(id,k);used.add(k)
+ }
+}
+const seconds=ms=>ms?(ms/1000).toFixed(2):'—';
+const kib=n=>n?Math.floor(n/1024)+' KiB':'—';
+const proto=n=>[16,4,32,64].map((f,i)=>n&f?['a','n','ac','ax'][i]:'').filter(Boolean).join('/')||'—';
+const duration=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':');
+const group=name=>$('net').elements.namedItem(name);
+function presetTip(){
+ const profile=group('profile').value,mode=group('mode').value;
+ const pace=mode==='ac'&&profile==='pace';
+ $('pace20').setAttribute('aria-pressed',String(pace));
+ const sprint=mode==='ac'&&profile==='sprint',ac=mode==='ac'&&profile==='realtime',daily=mode==='legacy'&&profile==='realtime',fast=mode==='legacy'&&profile==='turbo';
+ $('sprint20').setAttribute('aria-pressed',String(sprint));
+ $('ac20').setAttribute('aria-pressed',String(ac));
+ $('daily20').setAttribute('aria-pressed',String(daily));
+ $('fast20').setAttribute('aria-pressed',String(fast));
+ const current=state&&modeOf(state)===mode&&state.profile===profile&&!state.safe;
+ const change=(pace||sprint||ac||daily||fast)&&!current;
+ const extra=state&&($('name').value!==state.ssid||$('pass').value||+group('channel').value!==state.channel||$('local').checked===state.gateway);
+ $('trialPreset').hidden=!change||!!extra;
+ text('presetHint',change?(extra?'其他选项也已修改，请在下方检查并一起试用。':'已预填，点「试用新设置」后确认重启。')+(fast?'只恢复无线档位，不会降级固件。':''):
+   !sprintCapable(state)?'当前固件不支持冲刺，请重新打开管理页核对版本。':
+   pace&&state.trial?'正在试用低延迟，请在倒计时结束前确认。':
+   pace?'当前选择低延迟。双端稳定接入后，每 60 秒刷新，也可手动更新。':
+   sprint&&state.trial?'正在试用冲刺，请在倒计时结束前确认。':
+   sprint?'当前选择冲刺。无线回读见「诊断」。双端稳定接入后，每 60 秒刷新，也可手动更新。':
+   '收发数值是动态缓冲上限。选择预设仅预填，重启试用后生效。当前运行档位见页首。')
+}
+function profileTip(){text('profileTip',descriptions[group('profile').value]);presetTip()}
+$('profiles').onchange=profileTip;
+$('name').oninput=$('pass').oninput=$('local').onchange=presetTip;
+function preset(profile,mode='legacy'){
+ if(!state||pending||!online||state.trial||state.update||labActive(state))return;
+ if(profile==='pace'&&!paceCapable(state))return;
+ if(profile==='sprint'&&!sprintCapable(state))return;
+ group('profile').value=profile;group('mode').value=mode;text('err','');
+ profileTip();radioTip()
+}
+$('pace20').onclick=()=>preset('pace','ac');
+$('sprint20').onclick=()=>preset('sprint','ac');
+$('ac20').onclick=()=>preset('realtime','ac');
+$('daily20').onclick=()=>preset('realtime');
+$('fast20').onclick=()=>preset('turbo');
+function radioTip(){
+ const mode=group('mode').value,channel=group('channel').value;
+ text('modeTip',mode==='ac'?'允许 802.11a/n/ac，关闭 ax。支持 n 的旧设备仍可接入，终端是否使用 ac 取决于协商。':
+     mode==='ht40'?'仅 802.11a/n，关闭 ac/ax。建议先用兼容 20 MHz 对照，频宽加倍不保证吞吐量加倍。':
+     mode==='legacy'?'仅 802.11a/n，关闭 ac/ax。适合与 AC 预设做对照。':'混合协议，允许 a/n/ac/ax。用于需要 ac/ax 的设备。');
+ presetTip();
+ text('pairTip',mode==='ht40'?'预计副信道 '+pairChannel(channel):'单信道')
+}
+$('wireless').onchange=$('channels').onchange=radioTip;
+function theme(light){
+ document.documentElement.classList.toggle('light',light);
+ $('theme').setAttribute('aria-pressed',light);
+ try{localStorage.setItem('cl-theme',light?'light':'dark')}catch{}
+}
+try{theme(localStorage.getItem('cl-theme')==='light')}catch{}
+$('theme').onclick=()=>theme(!document.documentElement.classList.contains('light'));
+function tab(id){
+ pageName=id;
+ for(const b of document.querySelectorAll('[data-tab]')){
+  const yes=b.dataset.tab===id;
+  b.setAttribute('aria-pressed',yes);
+  $(b.dataset.tab).hidden=!yes
+ }
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab(b.dataset.tab);if(!demo)update()});
+function ask(title,body,ok,cb,alias){
+ const d=$('dialog');if(d.open)return;
+ text('ask',title);text('explain',body);text('ok',ok);
+ $('alias').hidden=alias===undefined;$('alias').value=alias||'';
+ const close=()=>d.close?d.close():d.removeAttribute('open');
+ $('cancel').onclick=close;
+ $('ok').onclick=()=>{close();cb($('alias').value.trim())};
+ if(d.showModal)d.showModal();else d.setAttribute('open','');
+}
+function clients(s){
+ text('count',s.stations.length+' / 4 在线');
+ const list=$('clients');
+ if(!s.stations.length){list.innerHTML='<p class="help">等待手机和车机加入…</p>';return}
+ const connected=new Set(s.stations.map(d=>String(d.id)));
+ for(const el of Array.from(list.children))if(!connected.has(el.dataset.id))el.remove();
+ for(const d of s.stations){
+  let item=list.querySelector('[data-id="'+d.id+'"]');
+  if(!item){
+   item=document.createElement('div');item.className='client';item.dataset.id=d.id;
+   item.style.setProperty('--tint',tint(d.id));
+   item.innerHTML='<span class="num"></span><div class="grow"><button><span></span>'+icon('pen')+'</button><small></small></div><span class="signal"></span>';
+   item.querySelector('.num').textContent='#'+d.id;
+   item.querySelector('button').onclick=()=>ask('设备备注','只在本页、本次连接中显示，导出报告不包含备注。','保存',v=>{aliases[d.id]=v;clients(state)},aliases[d.id]||'');
+   list.appendChild(item)
+  }
+  item.querySelector('button span').textContent=aliases[d.id]||'设备 '+d.id;
+  item.querySelector('small').textContent=(d.ip||'未见租约')+(d.phy?' · '+proto(d.phy):'')+([20,40].includes(d.width)?' · '+d.width+' MHz':d.width===0?' · 带宽未知':'');
+  const strength=!d.rssi?0:d.rssi>=-55?4:d.rssi>=-65?3:d.rssi>=-75?2:1;
+  item.querySelector('.signal').innerHTML='<span class="bars" aria-hidden="true">'+[0,1,2,3].map(i=>'<i class="'+(i>=strength?'dim':'')+'" style="height:'+(5+i*3)+'px"></i>').join('')+'</span>'+(d.rssi?Number(d.rssi)+' dBm':'—')
+ }
+}
+function graph(s){
+ const since=s.up-180000, xx=t=>Math.min(300,Math.max(0,(t-since)/600)).toFixed(1);
+ const set=new Map();let html='',lastSeen=0;
+ for(const a of s.points){
+  if(a[0]<since||a[0]>s.up||!a[3])continue;
+  for(let j=4;j<a.length;j+=2){
+   const id=a[j],dbm=a[j+1];if(!id||!dbm)continue;
+   if(!set.has(id))set.set(id,{path:'',last:-10000});
+   const line=set.get(id);
+   line.x=xx(a[0]);line.y=Math.min(75,Math.max(0,(-dbm-30)*1.25)).toFixed(1);
+   line.path+=(a[0]-line.last>s.period*1.6?'M':'L')+line.x+' '+line.y;
+   line.last=lastSeen=a[0];
+  }
+ }
+ for(const [id,line] of set){
+   const live=s.stations.some(d=>d.id===id);
+   html+='<g opacity="'+(live?'1':'.4')+'"><path stroke="'+tint(id)+'" d="'+line.path+'" fill="none" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><circle cx="'+line.x+'" cy="'+line.y+'" r="2.7" fill="'+tint(id)+'"/></g>'
+ }
+ for(const [t,k] of s.events)if(k==='mark'&&t>=since&&t<=s.up){
+  html+='<path stroke="var(--red)" stroke-dasharray="3 2" d="M'+xx(t)+' 0V75"/><circle cx="'+xx(t)+'" cy="0" r="3" fill="var(--red)"/>'
+ }
+ $('paths').innerHTML=html;
+ text('chartTip',!lastSeen?'等待读数。无读数的时段留空。':s.markers?'红线为手动标记，淡线为已离线设备。':'板端每 2 秒记录信号，关掉页面也能回看。')
+}
+function peakLabel(x){
+ return x.peakRetry>0?' · 单次采样重试峰值 +'+x.peakRetry+(x.peakMs>0?'（'+x.peakMs+' ms）':''):''
+}
+function txLine(tx){
+ const span=(label,d)=>{
+  if(!tx.mask||!(d?.ms>0)||!Number.isFinite(d.retry))return label+' —';
+  return label+' '+Number((d.ms/1000).toFixed(3))+' s 重试 +'+d.retry+
+   (d.timeout?' 超时 +'+d.timeout:'')+(d.noMem?' 内存不足 +'+d.noMem:'')
+ };
+ return span('前',tx.pre)+' / '+span('后',tx.post)+(tx.mask&&(tx.pre?.ms||tx.post?.ms)?peakLabel(tx):'')+(tx.partial?' · 统计不完整':'')
+}
+function incidentList(s){
+ const clips=(s.clips||[]).slice().sort((a,b)=>b.at-a.at);
+ text('captureCount',clips.length+' / 12');
+ const key=JSON.stringify(clips);
+ if($('incidents').dataset.key===key)return;
+ $('incidents').dataset.key=key;
+ text('incidents','');
+ for(const c of clips){
+  const el=document.createElement('div');el.className='line incident';
+  const title=document.createElement('div');title.className='row';
+  const time=document.createElement('small');
+  const reasons={
+   mark:'手动标记 #'+c.value,leave:'设备 #'+c.id+' 离线 · 原因 '+c.value,
+   weak:'设备 #'+c.id+' 信号低 · −'+c.value+' dBm',absent:'设备 #'+c.id+' 连续未见',
+   late:'采样迟到 '+c.value+' ms',retry:'重试增多 +'+c.value,
+   txerr:'发送异常 +'+c.value,heap:'内存压力 · 空闲 '+c.value+' KiB'
+  };
+  title.textContent=reasons[c.why]||'事件';
+  time.textContent=seconds(c.at)+' s';title.appendChild(time);el.appendChild(title);
+  const body=document.createElement('p');body.className='help';
+  body.textContent=(c.complete?'':'记录中 · ')+(c.weak?'最弱 #'+c.peer+' '+c.weak+' dBm':'未见有效信号')+
+   ' · 最低空闲 '+(c.before+c.after?c.heap+' KiB':'—')+' · 最大迟到 '+c.late+' ms'+
+   ' · 前 '+c.before+' / 后 '+c.after+' 点'+(c.errors?' · 读取失败 '+c.errors+' 次':'');
+  el.appendChild(body);
+  if(c.tx){
+   const row=document.createElement('p');row.className='help txDelta';
+   row.textContent=txLine(c.tx);
+   el.appendChild(row)
+  }
+  $('incidents').appendChild(el)
+ }
+}
+function flight(s){
+ const h=s.history||[], f=s.flash;
+ $('flight').hidden=!f;
+ if(!f){text('diskHint','');return}
+ const t=h.find(x=>x.trip===f.current);
+ const ok=!f.error&&!f.paused&&t&&s.markers&&t.markers===s.markers&&t.markComplete;
+ if(ok||f.error)markWatchUntil=0;
+ const issue=['','存储余量不足','写入或回读失败','读取失败，已暂停写入'][f.error];
+ const status=issue?'未更新 · '+issue:f.paused?'试用中 · 确认后保存':
+   s.markers&&!ok?'正在收集或等待写入，请勿拔电':f.waiting?'等待合并写入':
+   t?'已写入并回读核对':'等待双端接入或手动标记';
+ text('diskHint',s.markers?(ok?'标记 #'+s.markers+' 已完整保存，可断电':status):'');
+ text('diskCount',h.length+' / '+f.limit);
+ text('diskState',status);
+ text('diskWhen',t?'启动后 '+seconds(t.up)+' 秒':'本次尚未写入');
+ text('diskDetail','本次写入 '+f.writes+' 次 · 最长 '+f.maxWriteMs+' ms'+(f.failures?' · 失败 '+f.failures+' 次':'')+(f.skipped?' · 已跳过 '+f.skipped+' 条异常记录':''));
+ text('diskList','');
+ for(const x of h){
+  const p=document.createElement('div');p.className='line';
+  p.textContent='#'+x.trip+(x.trip===f.current?' 本次':'')+' · CH '+x.channel+' · '+labels[x.profile]+' · '+duration(x.up);
+  const tip=document.createElement('p');tip.className='help';
+  tip.textContent=(x.legacy===undefined?'':modeNames[modeOf(x)]+' · ')+(causes[x.reset]||x.reset)+' · 离线 '+x.drops+' · 自动 '+x.auto+' · 标记 '+x.markers+
+    (x.markers?'（最后 '+seconds(x.markAt)+' 秒'+(x.markComplete?'，完整':'，未收齐')+'）':'');
+  if(x.width===20||x.width===40)tip.textContent+=' · 回读 '+readWidth(x)+(x.secondary?'，副信道 '+x.secondary:'');
+  tip.textContent+=peakLabel(x);
+  p.append(tip);$('diskList').append(p)
+ }
+}
+function queuePeak(p){
+ const ok=p&&p.ms>0&&Number.isFinite(p.at)&&(p.mask&6);
+ $('radioPeak').hidden=!ok;
+ if(!ok)return;
+ const number=n=>Number.isSafeInteger(n)&&n>=0?n:'—';
+ const row=(q,bit)=>p.mask&bit&&q?number(q.retry)+' / '+number(q.waitAck):'—';
+ text('peakSpan',duration(p.at)+' · '+p.ms+' ms');
+ text('peakBE',row(p.be,4));text('peakVI',row(p.vi,2));
+ text('peakWarning',p.clipped?'部分统计已截断，不能作精确比较。':'')
+}
+function receiveDiag(x){
+ const pct=n=>Number.isInteger(n)&&n>=0&&n<=1000?(n/10).toFixed(1)+'%':'—';
+ $('cpuCard').hidden=!x||typeof x!=='object'||!('cpuHz' in x||'idlePermille' in x||'dualMinIdlePermille' in x);
+ text('cpuClock',x&&Number.isInteger(x.cpuHz)&&x.cpuHz>0?x.cpuHz/1000000+' MHz':'—');
+ text('cpuIdle',pct(x&&x.idlePermille));
+ text('cpuFloor',pct(x&&x.dualMinIdlePermille));
+ $('rxCard').hidden=!x||typeof x!=='object'||!('rxValid' in x);
+ const valid=!!x&&x.rxValid===true&&Number.isInteger(x.windows)&&x.windows>0&&Number.isInteger(x.at)&&x.at>0;
+ const count=n=>Number.isSafeInteger(n)&&n>=0?n:'—';
+ text('rxFull',valid?count(x.full)+' / '+count(x.fifo):'—');
+ text('rxFcs',valid?count(x.fcs):'—');
+ text('rxStatus',valid?x.windows+' 个有效窗口 · 开机后 '+duration(x.at)+' 更新':'驱动暂未提供有效接收统计。')
+}
+function resources(info){
+ const known=!!info&&typeof info==='object';
+ $('txRequestRow').hidden=$('resources').hidden=!known;
+ const cs=known&&({accepted:'已接受请求 · 无回读',rejected:'请求被拒绝',default:'驱动默认'})[info.dynamicCs];
+ $('csRow').hidden=!cs;
+ if(cs)text('csState',cs);
+ $('txLiveRow').hidden=!known||!('liveQdbm' in info);
+ text('txLive',known&&Number.isInteger(info.liveQdbm)&&info.liveQdbm>0&&Number.isInteger(info.liveAt)&&info.liveAt>0?info.liveQdbm/4+' dBm · 开机后 '+duration(info.liveAt):'—');
+ if(!known)return;
+ const stateText={'read-failed':'回读失败',unchanged:'保持原值',rejected:'驱动拒绝',applied:'已应用',limited:'受限'}[info.txState]||'状态未知';
+ const request=info.requestedQdbm;
+ text('txRequest',(Number.isInteger(request)&&request>0?request/4+' dBm':request===0?'未请求':'—')+' · '+stateText);
+ $('txRequest').classList.toggle('bad',['read-failed','rejected'].includes(info.txState));
+ const where=info.psram===true?'PSRAM':info.psram===false?'片内':'未报告';
+ const bytes=info.bufferBytes;
+ text('bufferPlacement',where+(Number.isInteger(bytes)&&bytes>0?' · '+(bytes/1024).toFixed(1)+' KiB':''));
+ text('deferCount',Number.isInteger(info.deferred)&&info.deferred>=0?info.deferred+' 次':'—')
+}
+function diagnosis(s){
+ resources(s.performance);
+ receiveDiag(s.linkDiag);
+ queuePeak(s.radioPeak);
+ flight(s);
+ incidentList(s);
+ const issues=[];
+ const assigned=s.stations.filter(x=>x.lease).length;
+ if(s.safe)issues.push('上次启动失败，本次临时使用基准档与 149 信道。请重新试用并保存可用设置。');
+ if(s.reset==='brownout'||s.reset==='glitch')issues.push('检测到供电异常复位。先用稳定电源和短数据线对照，别急着改参数。');
+ if(s.reset==='watchdog'||s.reset==='panic')issues.push('上次运行异常结束，请保存报告并对比基准档。');
+ if(!s.five||!s.serving)issues.push('热点或地址服务尚未就绪。');
+ const note=radioNote(s);if(note)issues.push(note);
+ if(s.syncs)issues.push('设备表经连续采样修正 '+s.syncs+' 次，未计入驱动离线次数。');
+ if(s.drops)issues.push('本次有 '+s.drops+' 次设备离线。请核对事件时间是否和卡顿重合。');
+ if(s.stations.length<2)issues.push('还未同时接入两台设备，请检查车机能否看到当前 5 GHz 信道。');
+ else if(assigned<2)issues.push('两台已接入，但未见两份 DHCP 租约。静态 IP 也可能导致此提示。');
+ if(s.stations.some(x=>x.rssi&&x.rssi< -70))issues.push('有设备读数低于 −70 dBm，建议移开金属遮挡后复测。');
+ if(s.minHeap&&s.minHeap<32768)issues.push('片内堆历史最低值低于 32 KiB，不代表卡顿时内存耗尽。');
+ const seen=new Set((s.clips||[]).map(c=>c.why));
+ if(seen.has('retry'))issues.push('出现重试增多的窗口。可与车机画面时间对照，重试本身不代表丢包。');
+ if(seen.has('txerr'))issues.push('发现发送超时或发送内存不足计数变化，请导出报告。');
+ if(seen.has('heap'))issues.push('采样发现内存压力，详见事件快照。');
+ if(s.late||s.readErrors)issues.push('有板端采样迟到或读取失败，这不是无线丢包率。');
+ $('insight').classList.toggle('caution',!!issues.length);
+ text('noticeTitle',issues.length?'值得核对':'已见双端获址');
+ text('advice',issues.join(' ')||'没有观察到明显的接入异常。若仍卡顿，导出一份报告即可，无需换档重测。');
+ text('requested',modeNames[modeOf(s)]);
+ const tx=s.txStats,power=q=>q>0?String(q/4):'—';
+ text('txLimit',tx?power(tx.bootQdbm)+' / '+power(tx.limitQdbm)+' dBm':'—');
+ text('txQueues',tx?.valid?[(tx.mask&4?'BE':''),(tx.mask&2?'VI':'')].filter(Boolean).join(' + '):'暂无计数');
+ text('txDone',tx?.valid?tx.success+' / '+tx.done:'—');
+ text('txRetry',tx?.valid?tx.retry+' / '+tx.timeout:'—');
+ text('txMem',tx?.valid?String(tx.noMem):'—');
+ text('txExplain',!tx?.valid?'驱动未提供有效读数，不能当作零次重试。':!tx.done?'暂未观察到发送完成计数；该接口可能不覆盖热点内转发。':'导出可查看最近 16 次发送快照。计数只在同次开机、相同队列间比较。');
+ text('apWidth',readWidth(s));
+ text('channelPair',s.channel+' / '+(s.secondary||(s.ht40?'未报告':'—')));
+ text('reset',causes[s.reset]||s.reset);text('proto',protocolLabel(s));
+ text('side',sideLabel(s));text('radioReason',reasonLabel(s));
+ $('radioReason').classList.toggle('bad',radioCheck(s)!=='ok');text('leaseCount',s.stations.length+' / '+assigned);
+ text('drops',s.drops+' / '+s.markers);text('heap',kib(s.heap)+' / '+kib(s.minHeap));text('largest',kib(s.largest));
+ text('lag',s.maxLag+' ms');text('late',s.late+' / '+s.readErrors);text('dhState',s.serving?(s.gateway?'常规 DHCP':'不下发默认网关'):'未就绪');
+ text('buffers',[s.buffers.staticRx,s.buffers.dynamicRx,s.buffers.dynamicTx,s.buffers.rxBA].join(' / '));
+ const ek=JSON.stringify(s.events);
+ if($('events').dataset.key!==ek){
+  $('events').dataset.key=ek;text('events','');
+  for(const [ms,k,i,val] of s.events.slice().reverse()){
+   const line=document.createElement('div'),time=document.createElement('small');line.className='row event '+k;
+   const tail=k==='leave'?' · 原因 '+val:k==='mark'?' #'+val:k==='lease'&&i?' · '+val+' ms':k==='dhcp'?' · CH '+val:'';
+   line.textContent=(i?'#'+i+'　':'')+(names[k]||k)+tail;
+   time.textContent=(ms/1000).toFixed(3)+' s';line.appendChild(time);$('events').appendChild(line)
+  }
+ }
+ text('previous','');
+ for(const prev of s.previous){
+  const p=document.createElement('p');p.className='line';
+  p.textContent='CH '+prev.channel+' · '+labels[prev.profile]+' · '+duration(prev.up)+' · 离线 '+prev.drops+' 次';
+  const a=document.createElement('small');a.textContent='热点 '+seconds(prev.ap)+' s · 双端获址 '+seconds(prev.paired)+' s · 标记 '+prev.markers+' 次';
+  $('previous').append(p,a)
+ }
+ if(!s.previous.length)text('previous','暂无热重启摘要');
+}
+function controls(){
+ const lock=!online||pending||!state||labActive(state);
+ for(const el of document.querySelectorAll('#net input,#file'))el.disabled=labActive(state)||(demo&&(el.id==='pass'||el.id==='file'));
+ const trial=!!(state&&(state.trial||state.update));
+ for(const id of ['restart','save','trialPreset','daily20','fast20','ac20','sprint20','pace20']) $(id).disabled=lock||trial;
+ $('mark').disabled=lock||Date.now()<markUntil;
+ // The old OTA slot may be running again while a newer page is still open.
+ if(!paceCapable(state)){
+  $('pace20').disabled=true;document.querySelector('#profiles [value=pace]').disabled=true;
+ }
+ if(!sprintCapable(state)){
+  $('sprint20').disabled=true;document.querySelector('#profiles [value=sprint]').disabled=true;
+ }
+ if(state&&typeof state.ac!=='boolean'){
+  $('ac20').disabled=true;document.querySelector('#wireless [value=ac]').disabled=true;
+ }
+ const closing=lock||!trial||Math.max(state.trial,state.update)<3;
+ $('keep').disabled=closing||!!(state.trial&&radioCheck(state)!=='ok');
+ $('revert').disabled=closing;
+ $('upgrade').disabled=lock||trial||!state.canUpdate||(!demo&&state.stations.length!==1);
+ $('refresh').disabled=pending;
+ $('export').setAttribute('aria-disabled',lock?'true':'false');
+}
+function render(s){
+ if(!s||s.schema!==3||s.kind!=='corsairlink-ap')throw Error('report version');
+ const fresh=!state||s.boot!==state.boot||s.version!==state.version;
+ if(fresh){
+  aliases={};tones.clear();formKey='';text('clients','');markUntil=0;markWatchUntil=0;
+  for(const id of ['pass','file'])$(id).value='';
+  if(afterBoot){text('hint','');afterBoot=false}
+ }
+ state=s;online=true;controls();
+ text('ssid',s.ssid);text('live',s.safe?'临时恢复模式':!s.serving?'正在启动':!s.five?'频段异常':$('quiet').checked?'手动刷新':!demo&&refreshPeriod()===60000?'运行中 · 60 秒刷新':'热点运行中');
+ $('live').classList.toggle('bad',s.safe||!s.serving||!s.five);
+ text('radio',(s.five?'5 GHz':'待核对')+'  /  信道 '+s.channel+'  /  '+readWidth(s));
+ text('activeMode',labels[s.profile]+' · '+(radioCheck(s)==='ok'?(s.ht40?'HT40':s.legacy?'兼容':s.ac?'AC':'混合'):'核验异常'));
+ text('up','运行 '+duration(s.up));text('foot','Mini v'+s.version+'　 ·　 192.168.50.1'+(demo?'　 ·　 模拟数据':'　 ·　 仅局域网'));
+ colors(s);clients(s);graph(s);diagnosis(s);
+ for(const k of ['ap','dhcp','two','paired']){
+  const v=s[k];text(k,v>=1000000?String(Math.floor(v/1000)):v>=100000?(v/1000).toFixed(1):seconds(v));
+  $(k).style.fontSize=v>=100000?'16px':''
+ }
+ const lab=labActive(s),secondsLeft=s.update||s.trial;
+ $('labStatus').hidden=!lab;
+ text('labStatus',lab?'HomeLab 自动测试 · 临时档 240 秒，剩余 '+s.lab+' 秒。本页操作已锁定，请在电脑端停止测试。超时将重启恢复原设置。':'');
+ $('trial').hidden=!secondsLeft||lab;
+ text('trialText',secondsLeft?(s.update?'OTA 新版确认 · 180 秒':'网络试用 · 120 秒')+'，剩余 '+secondsLeft+' 秒。超时自动回退。'+(s.trial?radioNote(s):''):'');
+ text('trialRadio',s.trial?modeNames[modeOf(s)]+' · '+rawRadio(s):s.update?'本次仅确认固件。新网络请在确认后单独试用。放弃新版将重启并尝试恢复上一有效固件。':'');
+ text('keep',s.update?'确认保留新版':'保留新设置');
+ text('revert',s.update?'放弃新版并重启':'立即撤回并重启');
+ if(secondsLeft||lab)$('quiet').checked=false;
+ $('quiet').disabled=!!secondsLeft||lab;
+ const key=[s.ssid,s.channel,s.profile,modeOf(s),s.gateway,s.safe,s.trial>0].join('|');
+ if(key!==formKey){
+  $('name').value=s.ssid;group('channel').value=String(s.channel);group('profile').value=s.profile;
+  group('mode').value=modeOf(s);$('local').checked=!s.gateway;formKey=key;profileTip();radioTip()
+ }
+ text('slot','v'+s.version+' · 分区 '+s.slot);
+ text('otaStatus',demo?'演示不会读取任何文件。':!s.canUpdate?'此时不可升级，请先完成试用或恢复正常配置。':s.stations.length!==1?'当前接入 '+s.stations.length+' 台，升级时只留管理设备。':'请选择更高版本的 OTA 应用包。');
+}
+function failure(reason){
+ return Error(errors[String(reason).trim()]||'操作未完成，请重新接入热点后查看状态。')
+}
+function upload(file){
+ return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();
+  xhr.open('POST','/update');xhr.timeout=110000;
+  xhr.setRequestHeader('Content-Type','application/octet-stream');xhr.setRequestHeader('X-CL-Action','local');
+  $('progress').hidden=false;$('progress').value=0;
+  xhr.upload.onprogress=e=>{if(e.lengthComputable)$('progress').value=Math.floor(100*e.loaded/e.total)};
+  xhr.onload=()=>{if(xhr.status!==200)return reject(failure(xhr.responseText));try{resolve(JSON.parse(xhr.responseText))}catch{reject(failure(''))}};
+  xhr.onerror=xhr.ontimeout=()=>reject(Error('连接中断，请重新查看运行版本。不要立即断电。'));
+  xhr.onloadend=()=>{$('progress').hidden=true};
+  xhr.send(file);
+ })
+}
+async function request(path,headers,file){
+ if(demo)return window.simulator.request(path,headers);
+ if(file)return upload(file);
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4800);
+ try{
+  const opt={cache:'no-store',signal:controller.signal};
+  if(headers){opt.method='POST';opt.headers={'X-CL-Action':'local',...headers}}
+  const r=await fetch('/'+path,opt);
+  if(!r.ok)throw failure(await r.text());
+  return await r.json()
+ }finally{clearTimeout(timer)}
+}
+async function update(){
+ if(reading||document.hidden||pending)return;
+ reading=true;
+ try{
+  const s=await request('state');
+  if(!pending)render(s);
+ }catch(e){
+  online=false;controls();text('live','离线 · 上次读数');$('live').classList.add('bad')
+ }finally{reading=false;lastRefresh=Date.now()}
+}
+async function send(action,headers={},file){
+ if(pending||!online||labActive(state))return;
+ if(['network','keep','accept','revert'].includes(action))headers['X-CL-Boot']=String(state.boot);
+ pending=true;controls();text('hint','');
+ try{
+  const result=await request(action,headers,file);
+  if(action==='keep'||action==='accept'){text('hint',action==='keep'?'已保留新设置。':'已保留当前固件。')}
+  else if(action==='mark'){
+   markUntil=Date.now()+1600;markWatchUntil=Date.now()+24000;
+   text('hint','已标记 '+seconds(result.at)+' 秒处。请等下方提示完整保存后再拔电。'+($('quiet').checked?'已暂停刷新，请手动更新。':''));
+   setTimeout(controls,1700)
+  }else{
+   afterBoot=true;$('quiet').checked=false;tab('home');
+   text('hint',demo?'正在回放启动过程…':action==='update'?'验签通过。请重连、刷新本页并在 180 秒内确认保留新版。':action==='network'?'请重连试用网络，在 120 秒内确认。':action==='revert'?'已请求回退。请重连热点并核对版本与网络设置。':'热点正在重启，请稍后重连。');
+   await new Promise(r=>setTimeout(r,demo?100:2200))
+  }
+ }catch(e){
+  const msg=e.name==='AbortError'||e.name==='TypeError'?'连接中断，请重新加入热点再查看状态。':e.message;
+  text('hint',msg);
+  if(action==='network')text('err',msg);
+  if(action==='update')text('otaError',msg)
+ }finally{
+  pending=false;controls();update()
+ }
+}
+$('restart').onclick=()=>ask('重启热点？',demo?'将模拟一次软件重启，不操作真实设备。':'手机和车机会暂时断开，只保留已写入的历史。请先驻车并导出报告。','确认重启',()=>send('restart'));
+$('keep').onclick=()=>{
+ if(!state||$('keep').disabled)return;
+ send(state.update?'accept':'keep')
+};
+$('revert').onclick=()=>{
+ if(!state||$('revert').disabled)return;
+ const boot=state.boot,app=!!state.update;
+ ask(app?'放弃新版固件？':'撤回网络设置？',app?'将立即重启并尝试回退到上一有效固件。':'将立即重启并恢复试用前的网络设置，请重新接入原热点。','确认重启',()=>{
+  if($('revert').disabled||state.boot!==boot||!!state.update!==app){text('hint','试用状态已变化，请重新查看。');return}
+  send('revert')
+ })
+};
+$('mark').onclick=()=>send('mark');
+$('quiet').onchange=()=>{if(state&&online)render(state);if(!$('quiet').checked)update()};
+$('net').onsubmit=e=>{
+ e.preventDefault();text('err','');if(!state||$('save').disabled)return;
+ const ssid=$('name').value,pass=$('pass').value,channel=group('channel').value,profile=group('profile').value;
+ const mode=group('mode').value,local=$('local').checked;
+ if(!/^[a-zA-Z0-9_-]{1,31}$/.test(ssid)||pass&&!/^[a-zA-Z0-9_-]{8,40}$/.test(pass)){text('err','请检查名称或密码格式。');return}
+ if(profile==='pace'&&!paceCapable(state)){text('err','当前固件不支持低延迟，请刷新页面核对版本。');return}
+ if(profile==='sprint'&&!sprintCapable(state)){text('err','当前固件不支持冲刺，请刷新页面核对版本。');return}
+ if(mode==='ac'&&typeof state.ac!=='boolean'){text('err','本次固件没有 AC 档，请刷新页面核对版本。');return}
+ if(!state.safe&&ssid===state.ssid&&+channel===state.channel&&profile===state.profile&&mode===modeOf(state)&&local===!state.gateway&&!pass){
+  text('err','还没有更改设置。');return
+ }
+ const boot=state.boot;
+ ask('试用新网络？',ssid+' · 信道 '+channel+' · '+labels[profile]+' · '+modeNames[mode]+(local?' · 无默认网关':'')+'。重新接入后请在 120 秒内确认。','应用并重启',()=>{
+  if($('save').disabled||state.boot!==boot){text('err',errors.stale);return}
+  const h={'X-CL-SSID':ssid,'X-CL-Channel':channel,'X-CL-Profile':profile,'X-CL-Legacy':mode==='legacy'||mode==='ht40'?'1':'0','X-CL-AC':mode==='ac'?'1':'0','X-CL-HT40':mode==='ht40'?'1':'0','X-CL-Local':local?'1':'0'};
+  if(pass)h['X-CL-Password']=pass;
+  $('pass').value='';presetTip();send('network',h)
+ })
+};
+function newer(a,b){
+ const parse=s=>/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){2}$/.test(s)?s.split('.').reduce((v,n)=>v*1000+Number(n),0):NaN;
+ return parse(a)>parse(b)
+}
+async function inspectFile(file){
+ if(!file||file.size<69632||file.size>4194304||file.size%65536!==4096)throw failure('size');
+ const raw=await file.slice(0,288).arrayBuffer(),d=new DataView(raw);
+ const str=pos=>String.fromCharCode(...new Uint8Array(raw,pos,32)).split('\0')[0];
+ if(d.getUint8(0)!==233||d.getUint16(12,true)!==23||d.getUint32(32,true)!==0xabcd5432||
+    str(80)!=='corsairlink'||!newer(str(48),state.version))throw failure('image');
+ return str(48)
+}
+$('ota').onsubmit=async e=>{
+ e.preventDefault();text('otaError','');if(!state||$('upgrade').disabled)return;
+ const file=demo?null:$('file').files[0];
+ try{
+  const boot=state.boot;
+  const version=demo?'下一版（模拟）':'v'+await inspectFile(file);
+  ask('升级到 '+version+'？','驻车并保持稳定供电，升级时请不要关闭本页。新版本启动后 180 秒内重新连接、刷新页面并确认。','开始升级',()=>{
+   if($('upgrade').disabled||state.boot!==boot||(!demo&&$('file').files[0]!==file)){
+    text('otaError','连接或文件有变化，请核对后重试。');return
+   }
+   $('file').value='';
+   send('update',{},file)
+  })
+ }catch(e){text('otaError',e.message)}
+};
+$('refresh').onclick=update;
+$('export').onclick=e=>{if(!online||pending||labActive(state))e.preventDefault()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()});
+if(demo)window.simulator.init();
+update();
+function refreshPeriod(){
+ if(!online||afterBoot||state?.trial||state?.update||labActive(state))return 1000;
+ if(Date.now()<markWatchUntil)return 2000;
+ if(state?.stations.length>=2){
+  if((state.profile==='sprint'||state.profile==='pace')&&state.serving&&radioCheck(state)==='ok')return 60000;
+  if(state.profile==='realtime')return 20000;
+  if(state.profile==='turbo')return 12000;
+ }
+ return pageName==='home'||pageName==='diag'?4000:9000
+}
+setInterval(()=>{
+ if($('quiet').checked&&!afterBoot||document.hidden)return;
+ if(Date.now()-lastRefresh>=(demo?330:refreshPeriod()))update()
+},demo?350:500);
+</script></body></html>

@@ -1,0 +1,12 @@
+# Supplement the standard FreeRTOS mapping. Do not displace cold code into SRAM.
+[mapping:corsair_queue]
+archive: libfreertos.a
+entries:
+    queue:xQueueGenericSend (noflash_text)
+    queue:xQueueSemaphoreTake (noflash_text)
+    queue:xQueueReceive (noflash_text)
+    queue:uxQueueMessagesWaiting (noflash_text)
+    tasks:vTaskPlaceOnEventList (noflash_text)
+    tasks:vTaskSuspendAll (noflash_text)
+    tasks:xTaskResumeAll (noflash_text)
+    tasks:ulTaskGenericNotifyTake (noflash_text)

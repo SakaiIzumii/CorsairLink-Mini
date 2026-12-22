@@ -1,0 +1,36 @@
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+<style>
+html{background:color-mix(in srgb,var(--bg),var(--panel) 42%)}
+body{display:grid;grid-template-columns:296px 414px;align-items:start;justify-content:center;gap:68px;padding:26px 16px}
+aside{position:sticky;top:78px;margin-top:54px}
+aside h2{font-size:32px;letter-spacing:-.6px;line-height:1.2;margin:16px 0 10px}
+aside p{font-size:14px;color:var(--sub);line-height:1.8}
+aside strong{font-size:12px;color:var(--gold);letter-spacing:.17em}
+main{border:1px solid var(--edge);border-radius:31px;width:100%;box-shadow:0 30px 56px #0002}
+#picker{margin:22px 0 16px;display:grid;gap:7px}
+#picker button{justify-content:start;gap:12px;border-radius:12px;text-align:left;font-size:14px;font-weight:500;color:var(--sub);min-height:45px}
+#picker button:before{content:"";display:block;width:6px;height:6px;background:currentColor;border-radius:50%}
+#picker button[aria-pressed=true]{color:var(--mint);border-color:var(--mint);background:color-mix(in srgb,var(--mint) 7%,var(--panel))}
+#picker button[aria-pressed=true]:after{content:"演示中";margin-left:auto;font-size:11px}
+#scenario{min-height:78px;color:var(--gold)}
+aside small{padding:15px 0 0;display:block;border-top:1px solid var(--edge);line-height:1.85}
+#expire{width:100%;color:var(--gold);margin:0 0 12px}
+@media(max-width:805px){
+body{display:block;padding:0}aside{position:static;margin:0;padding:11px 16px;background:var(--panel)}
+aside h2,aside p,aside small{display:none}#picker{grid-template-columns:1fr 1fr;margin:9px 0 0;gap:6px}
+#picker button{font-size:12px;padding:7px 9px;gap:8px;min-height:34px}#picker button[aria-pressed=true]:after{display:none}
+main{border:0;border-radius:0;box-shadow:none;margin:auto;padding-top:10px}#expire{margin:7px 0 0}}
+</style>
+<!--aside-->
+<aside><strong>MINI　/　离线模拟 · 数据非实测</strong>
+<h2>车载热点管理</h2>
+<p>切换不同场景，查看连接过程与信号记录。<br>操作只在本页生效，不连接开发板。</p>
+<div id="picker">
+<button data-case="normal">两台设备在线</button><button data-case="boot">回放冷启动</button>
+<button data-case="dip">信号下滑与标记</button><button data-case="lost">车机离线后重连</button>
+<button data-case="brown">欠压后重启</button><button data-case="safe">启动失败后恢复</button>
+</div>
+<button hidden id="expire">模拟超时，立即回退</button>
+<p id="scenario"></p>
+<small>「调校」中可试用低延迟、冲刺、AC、实时和极速预设。<br>改网络和升级免管理码，试用可立即撤回。<br>模拟器不保存密码，请勿填写真实信息。</small>
+</aside>

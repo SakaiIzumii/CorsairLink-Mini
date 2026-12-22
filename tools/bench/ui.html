@@ -1,0 +1,257 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>CorsairLink · 双端路测</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1218;--panel:#141f28;--edge:#2a3945;--gold:#f1cb9b;--mint:#79dfc2;--red:#ffa08a;--sub:#acbdc9}
+*{box-sizing:border-box}[hidden],p:empty{display:none!important}
+body{background:var(--bg);margin:0;font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;color:#f6f6f0}
+main{max-width:570px;margin:auto;padding:23px 16px 34px}
+header,.row,.buttons{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{font-size:11px;letter-spacing:2px;font-weight:650;color:var(--gold)}
+h1{font-size:25px;letter-spacing:-.5px;line-height:1.3;margin:12px 0 7px}
+h2{font-size:15px;margin:0}p{margin:7px 0 0;font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+.card{margin-top:14px;border-radius:18px;padding:16px;background:var(--panel);border:1px solid var(--edge)}
+.hero{background:linear-gradient(130deg,#253945,var(--panel));overflow:hidden}
+#status{color:var(--mint);font-weight:550;font-size:13px}
+#state{font-size:12px;color:var(--sub)}
+.line{border-top:1px solid var(--edge);margin-top:10px;padding-top:10px}
+.fields{display:grid;grid-template-columns:1.45fr 1fr;gap:10px}
+label{color:var(--sub);font-size:12px;display:block;min-width:0}
+button,select{cursor:pointer;font:inherit;font-size:15px;font-weight:550;padding:12px;border-radius:12px;min-width:0;width:100%;background:var(--panel);color:#f5f5ed;border:1px solid var(--edge)}
+select{display:block;margin-top:5px;padding:10px 7px;font-weight:450;font-size:16px;background:var(--bg)}
+button.primary{background:var(--gold);color:var(--bg);border:0}
+button:disabled,select:disabled{opacity:.45;cursor:default}
+.buttons,.buttons+button,#start{margin-top:12px}
+.buttons>*{flex:1}
+.big{color:var(--gold);font-size:39px;font-weight:550;letter-spacing:-1.5px;margin-right:4px;line-height:1.35}
+.bar{margin-top:13px;height:5px;background:var(--edge);border-radius:6px;overflow:hidden}
+.bar div{background:var(--mint);height:100%;width:0}
+small{font-size:12px;color:var(--sub)}
+.result{display:grid;grid-template-columns:1.18fr 1fr 1fr;font-size:13px;gap:5px;text-align:right}
+.result span:first-child{text-align:left;color:var(--sub)}
+.result b{font-weight:550}.result b:last-child{color:var(--gold)}
+.warn,#err{color:var(--red)}#err{font-size:14px}
+svg{width:100%;height:68px;display:block;margin-top:8px;overflow:visible}
+details{margin-top:14px}summary{cursor:pointer;font-size:13px;color:var(--gold)}
+footer{text-align:center;color:var(--sub);margin-top:20px;font-size:11px}
+@media(max-width:360px){main{padding:15px 11px}.card{padding:13px}.fields{grid-template-columns:1fr}h1{font-size:22px}.buttons{gap:6px}button{padding:11px 7px;font-size:14px}}
+</style></head>
+<body><main>
+<header><span>CORSAIRLINK</span><span>LAN · 1.0.0</span></header>
+<h1>iPhone ↔ 热点 ↔ 电脑</h1>
+<p>两端都用同一个 5 GHz 热点。测试期间保持屏幕常亮，别切到其他 App。仅发送合成数据，不用外网。</p>
+<p id="simulation" class="warn" hidden>本机回环自检 · 不代表无线性能</p>
+<div class="card hero">
+<div class="row"><span id="status" role="status">等待开始</span><span id="state">约 27 秒</span></div>
+<div class="row" style="align-items:baseline;margin-top:10px"><div><span class="big" id="rtt">—</span> ms</div><small id="statTitle">应用往返 P95</small></div>
+<svg viewBox="0 0 340 68" preserveAspectRatio="none" aria-label="最近 6 秒请求往返，最高显示 200 毫秒">
+<path d="M0 1H340 M0 34H340 M0 66H340" stroke="var(--edge)" stroke-dasharray="3 3"/><g id="plot"></g></svg>
+<div class="row"><small>最近 6 秒</small><small>上限 200 ms · 红点为未完成</small></div>
+<div class="bar"><div id="fill"></div></div>
+</div>
+<section class="card" id="config">
+<div class="fields">
+<label>热点 / 缓冲档<select id="profile"><option value="pace">C5 · 低延迟</option><option value="sprint">C5 · 冲刺</option><option value="realtime">C5 · 实时</option><option value="turbo">C5 · 极速</option><option value="balanced">C5 · 均衡</option><option value="stock">C5 · 基准</option><option value="burst">C5 · 大缓冲</option><option value="ax3000">GL.iNet AX3000</option><option value="other">其他热点</option></select></label>
+<label>主信道<select id="channel"><option>149</option><option>153</option><option>157</option><option>161</option></select></label>
+<label id="modeLabel">C5 无线模式<select id="mode"><option value="ac">AC a/n/ac · 20 MHz</option><option value="mixed">混合 · 20 MHz</option><option value="legacy">兼容 a/n · 20 MHz</option><option value="ht40">高吞吐 · HT40</option></select></label>
+<label id="widthLabel" hidden>外部热点带宽<select id="width"><option value="0">未记录</option><option value="20">20 MHz</option><option value="40">40 MHz</option><option value="80">80 MHz</option><option value="160">160 MHz</option></select></label>
+<label>负载节奏<select id="pattern"><option value="http-pair-1">双击突发</option><option value="http-steady-1">均匀负载</option><option value="http-pulse-1">周期突发（旧版）</option></select></label>
+<label>模拟负载<select id="rate"><option value="3">3 Mbps</option><option value="4" selected>4 Mbps</option><option value="8">8 Mbps</option></select></label>
+</div><p id="cost"></p>
+<button class="primary" id="start">开始测试</button><button hidden id="stop">停止本轮</button>
+<p id="err" role="alert"></p></section>
+<section class="card" id="results" hidden>
+<div class="row"><h2>对照结果</h2><small>单位：ms</small></div>
+<p id="runLabel"></p>
+<div class="result line"><span>应用往返</span><b>空载</b><b>负载</b></div><div id="table"></div>
+<div class="line row"><small>已确认上传速率</small><span id="achieved"></span></div>
+<div class="line row"><small>负载 P95 增量</small><span id="delta"></span></div>
+<p id="pairStats"></p><p id="assessment"></p><p id="missing"></p>
+<div class="buttons"><button id="mac" class="primary">保存到电脑</button><button id="save">下载 JSON</button></div><p id="saved" role="status"></p>
+</section>
+<details><summary>测量方法与限制</summary>
+<p>预热后先空载 6 秒，再施加 20 秒手机上行流量。每秒 10 个上传块，双击模式每 2 秒集中两次大块上传，间隔 200 ms，并安排两次小型回传；均匀模式固定块长；周期模式每秒放大首块。仅模拟流量节奏，不发送触控指令。平均负载按选项设置。与上传并行，每 50 ms 安排一个 1 字节请求，分别最多 2 个在途。</p>
+<p>往返含浏览器、HTTP/TCP、无线转发和电脑响应，不是 ICMP、UDP 丢包、CarPlay 时延或解码耗时。P95 表示约 95% 的成功请求不超过这一时间。迟到整档、并发占满、2.5 秒超时或失败均单列，不伪装成低延迟。不同强度或不完整结果不要直接排名。</p>
+<p>使用同一部手机和同一台电脑，在相同位置、信道与带宽下各跑三次。结束后点「保存到电脑」，报告写入 ~/CorsairLink-Reports，不含手机文件和 IP。测试地址 20 分钟后失效。</p>
+</details>
+<footer>仅限可信局域网　 ·　 驻车使用</footer>
+</main><script>
+/*@STATS*/
+const simulated=/*@LOCAL*/false;
+const $=id=>document.getElementById(id),text=(id,v)=>$(id).textContent=v;
+$('simulation').hidden=!simulated;
+let busy=false,run=null,last=null;
+const external=()=>['other','ax3000'].includes($('profile').value);
+let previousProfile;
+function radio(){
+ const mode=external()?'external':$('mode').value;
+ return {mode,width:external()?+$('width').value:Bench.c5Widths[mode]}
+}
+function labels(){
+ const ext=external(),options=ext?Bench.channels:[149,153,157,161];
+ const old=previousProfile;
+ previousProfile=$('profile').value;
+ // Never inherit C5 channel/width when switching to an outside router.
+ if(old!==previousProfile && (ext||['other','ax3000'].includes(old)||!old)){
+  $('channel').replaceChildren(...options.map(n=>new Option(n?String(n):'未记录',String(n))));
+  $('channel').value=ext?'0':'149';
+  $('width').value='0';
+ }
+ $('modeLabel').hidden=ext;$('widthLabel').hidden=!ext;
+ for(const option of $('width').options)option.disabled=+$('channel').value===165&&+option.value>20;
+ if(+$('channel').value===165&&+$('width').value>20)$('width').value='0';
+ const info=radio();
+ const hint=ext?'请按路由器配置填写。':info.mode==='ht40'?'HT40 是 5 GHz a/n 的 40 MHz 模式，先在热点后台启用。':$('profile').value==='pace'?'请核对热点已启用低延迟档。':$('profile').value==='sprint'?'请核对热点已启用冲刺档。':'按热点后台选取模式。';
+ text('cost',hint+'这里只记录标签，不修改热点，也不检测实际协商带宽。负载约 '+(Number($('rate').value)*2.5)+' MB，另有预热与协议开销。')
+}
+for(const id of ['profile','channel','width','mode','rate'])$(id).onchange=labels;
+labels();
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+function randomId(){
+ const b=new Uint8Array(8);crypto.getRandomValues(b);
+ return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')
+}
+function plot(rows){
+ const a=rows.slice(-120);
+ let d='',breakLine=true,circles='';
+ for(let i=0;i<a.length;i++){
+  const v=a[i][1],x=(340*(i+120-a.length)/119).toFixed(2);
+  if(v<0){
+   if(v!==-5)circles+='<circle cx="'+x+'" cy="3" r="2" fill="var(--red)"/>';
+   breakLine=true;continue
+  }
+  d+=(breakLine?'M':'L')+x+' '+(66-Math.min(200,v)*.32).toFixed(2);breakLine=false;
+ }
+ $('plot').innerHTML='<path stroke="var(--mint)" d="'+d+'" fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/>'+circles;
+}
+function halt(msg){
+ if(!run)return;
+ run.stop=msg;
+ for(const c of run.controllers)c.abort()
+}
+$('stop').onclick=()=>halt('已停止，本轮不保存。');
+document.addEventListener('visibilitychange',()=>{if(document.hidden)halt('页面进入后台，本轮已作废。请保持前台重试。')});
+window.addEventListener('pagehide',()=>halt('本轮已中止。'));
+async function send(ctx,op,data){
+ const ctrl=new AbortController();
+ ctx.controllers.add(ctrl);
+ let timed=false;
+ const alarm=setTimeout(()=>{timed=true;ctrl.abort()},2500);
+ const t=performance.now();
+ try{
+  const r=await fetch(op,{method:'POST',headers:{'X-CL-Lab':'pulse'},body:data,signal:ctrl.signal,cache:'no-store'});
+  if(!r.ok||await r.text()!==(op==='tap'?'T'.repeat(64):String(data.byteLength)))return -4;
+  const ms=performance.now()-t;
+  return ms>2500?-3:Bench.round(ms)
+ }catch{return timed?-3:-4}
+ finally{clearTimeout(alarm);ctx.controllers.delete(ctrl)}
+}
+function synth(size){
+ const b=new Uint8Array(size);
+ for(let i=0;i<size;i+=65536)crypto.getRandomValues(b.subarray(i,Math.min(size,i+65536)));
+ return b
+}
+const pulse=new Uint8Array([1]);
+async function phase(ctx,ms,rate){
+ const loaded=!!rate,probes=[],uploads=[],jobs=[],inflight=[0,0];
+ const method=$('pattern').value;
+ const unit=Bench.payload(rate,1,method);
+ const normal=loaded?synth(unit):null,peak=loaded?synth(rate*35000):null;
+ text('status',loaded?'02　'+Bench.patterns[method]+' · '+rate+' Mbps':'01　空载基线');
+ const base=performance.now(),slots=ms/50;
+ function schedule(index,lane,due){
+  const late=Math.max(0,performance.now()-due);
+  const row=[Bench.round(late),-5];
+  (lane?uploads:probes).push(row);
+  if(late>=(lane?100:50)){row[1]=-1;return}
+  if(inflight[lane]>=2){row[1]=-2;return}
+  inflight[lane]++;
+  const body=lane?(Bench.payload(rate,index,method)===unit?normal:peak):pulse;
+  const tap=loaded&&method==='http-pair-1'&&(index%40===20||index%40===24);
+  jobs.push(send(ctx,lane?'load':tap?'tap':'pulse',body).then(v=>{row[1]=v;inflight[lane]--}))
+ }
+ for(let i=0;i<slots;i++){
+  const due=base+i*50;
+  let left=due-performance.now();
+  while(left>0.5&&!ctx.stop){await nap(Math.max(1,left));left=due-performance.now()}
+  if(ctx.stop)throw Error(ctx.stop);
+  if(loaded&&i%2===0)schedule(i/2,1,due);
+  schedule(i,0,due);
+  if(i%5===0){
+   text('state','还剩 '+Math.ceil((ms-i*50+(loaded?0:20000))/1000)+' 秒');
+   $('fill').style.width=((i*50+(loaded?6000:0))/260)+'%';
+   text('rtt',Bench.fmt(Bench.samples(probes).p95));plot(probes)
+  }
+ }
+ await Promise.all(jobs);
+ const remain=ms-(performance.now()-base);if(remain>0)await nap(remain);
+ if(ctx.stop)throw Error(ctx.stop);
+ const elapsed=Bench.round(Math.max(ms,performance.now()-base));
+ plot(probes);
+ return loaded?{elapsed,probes,uploads}:{elapsed,probes}
+}
+function show(r){
+ const s=Bench.summarize(r),a=s.idle,b=s.load,u=s.uploads;
+ text('status','本轮完成');text('state','共 '+(a.scheduled+b.scheduled)+' 个探测时隙');
+ text('statTitle','负载往返 P95');text('rtt',Bench.fmt(b.p95));$('fill').style.width='100%';
+ text('runLabel',Bench.label(r));text('table','');
+ for(const [k,label,clock] of [['p50','P50',1],['p95','P95',1],['p99','P99',1],['max','最大',1],
+     ['over50','> 50 ms'],['over100','> 100 ms'],['over200','> 200 ms'],['lateP95','调度迟到 P95',1],['fromScheduleP95','从计划时刻 P95',1],['missing','未完成']]){
+  const row=document.createElement('div');row.className='result line';
+  for(const v of [label,clock?Bench.fmt(a[k]):a[k],clock?Bench.fmt(b[k]):b[k]]){
+   const el=document.createElement(row.childElementCount?'b':'span');el.textContent=v;row.appendChild(el)
+  }
+  $('table').appendChild(row)
+ }
+ text('pairStats',s.control?'常规秒 / 双击秒 P95：'+Bench.fmt(s.firstSecond.p95)+' / '+Bench.fmt(s.pairSecond.p95)+' ms。控制探测完成 '+s.control.ok+' / 20。':'');
+ text('achieved',s.mbps.toFixed(2)+' / '+r.rate+' Mbps');text('delta',(s.delta>0?'+':'')+Bench.fmt(s.delta)+' ms');
+ text('assessment',!s.suitable?'本轮有未完成、调度延迟偏大或负载未达标。保留记录，不要只按 P95 排名。':'本轮样本完整。请以相同设置复测 3 次再比较。');
+ $('assessment').classList.toggle('warn',!s.suitable);
+ text('missing','探测未完成：计时跳过 '+(a.timerSkipped+b.timerSkipped)+'，在途已满 '+(a.busy+b.busy)+'，超时 '+(a.timeouts+b.timeouts)+'，请求失败 '+(a.errors+b.errors)+'。上传确认 '+u.ok+' / '+u.scheduled+'。');
+ $('results').hidden=false;text('start','再测一轮');$('mac').disabled=false;
+ text('saved',simulated?'回环报告仅用于本机自检，服务退出后清理。':'');
+}
+$('start').onclick=async()=>{
+ if(busy)return;
+ busy=true;last=null;const ctx={controllers:new Set(),stop:''};run=ctx;
+ for(const el of document.querySelectorAll('select'))el.disabled=true;
+ $('results').hidden=true;$('start').hidden=true;$('stop').hidden=false;text('err','');
+ text('status','正在预热');text('state','请保持前台');text('statTitle','应用往返 P95');text('rtt','—');
+ $('fill').style.width='0%';plot([]);
+ try{
+  const r={schema:2,kind:'corsairlink-lan',method:$('pattern').value,simulation:simulated,id:randomId(),
+   profile:$('profile').value,channel:+$('channel').value,...radio(),rate:+$('rate').value};
+  const warm=await Promise.all([send(ctx,'pulse',pulse),send(ctx,'load',synth(32000))]);
+  if(ctx.stop)throw Error(ctx.stop);
+  if(warm.some(v=>v<0))throw Error('预热未完成，请检查热点连接、电脑服务和系统的局域网访问许可。');
+  await nap(300);r.idle=await phase(ctx,6000,0);r.load=await phase(ctx,20000,r.rate);
+  if(ctx.stop)throw Error(ctx.stop);
+  show(r);last=r
+ }catch(e){
+  halt(e.message);
+  text('status','本轮未完成');text('state','可重试');text('err',e.message);text('rtt','—')
+ }finally{
+  run=null;busy=false;for(const el of document.querySelectorAll('select'))el.disabled=false;
+  $('start').hidden=false;$('stop').hidden=true
+ }
+};
+$('save').onclick=()=>{
+ if(!last)return;
+ const a=document.createElement('a');
+ const url=URL.createObjectURL(new Blob([JSON.stringify({...last,summary:Bench.summarize(last)})],{type:'application/json'}));
+ a.href=url;a.download=['CL',last.profile,last.mode,last.width?last.width+'MHz':'unknown','CH'+last.channel,last.method.split('-')[1],last.rate+'Mbps',last.id].join('-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)
+};
+$('mac').onclick=async()=>{
+ if(!last)return;
+ const thisReport=last;
+ $('mac').disabled=true;$('start').disabled=true;text('saved','正在保存…');
+ const ctrl=new AbortController(),alarm=setTimeout(()=>ctrl.abort(),6000);
+ try{
+  const r=await fetch('save',{method:'POST',headers:{'X-CL-Lab':'pulse','Content-Type':'application/json'},body:JSON.stringify(thisReport),signal:ctrl.signal});
+  if(!r.ok)throw Error();
+  const filename=await r.text();
+  text('saved',simulated?'电脑已保存到临时自检目录，服务退出后清理。':'电脑已保存：~/CorsairLink-Reports/'+filename)
+ }catch{
+  $('mac').disabled=false;text('saved','未收到保存确认，可直接下载 JSON。')
+ }finally{clearTimeout(alarm);$('start').disabled=false}
+};
+</script></body></html>
