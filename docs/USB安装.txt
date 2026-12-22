@@ -1,0 +1,41 @@
+CorsairLink Mini 1.0.0  /  USB 公开安装包 r1
+适用 ESP32-C5 rev 1.x、16 MB Flash。不是车机系统升级，也不是 OTA。
+
+01  下载与准备
+  只连接独立开发板，不连接车机。电脑接稳定电源，关闭占用串口的应用，预留至少 64 MB 可用磁盘空间。
+  按 hardware-selection.jpg 核对板型。断电时接好覆盖 5 GHz 的天线，再用可传输数据的 USB 线连接。
+  只从项目 Releases 下载，先核对 ZIP 的 SHA-256 与 SHA256SUMS.txt 是否一致，再完整解压到本地目录。
+  Windows PowerShell：Get-FileHash .\CorsairLink-Mini-1.0.0-Windows-x64-USB-r1.zip -Algorithm SHA256
+  Mac 终端：shasum -a 256 CorsairLink-Mini-1.0.0-macOS-USB-r1.zip
+
+02  启动菜单
+  Windows 10/11 x64：全部解压到短路径，双击 START.cmd。已带运行时，系统仍需要 USB 串口驱动。
+  macOS：双击 START.command，需 Python 3.10+。首次缺工具时自动在用户目录创建独立环境并联网安装。
+  如系统提示无法验证来源，请先核对来源、校验值和脚本，再按系统的“隐私与安全性”提示处理。
+  也可在解压目录终端执行 bash ./START.command 。只检查包：Windows 运行 START.cmd --check；
+  macOS 运行 bash ./START.command --check。校验模式不打开串口，不保存连接卡。
+
+03  备份与安装
+  1 识别：选择对应的串口。Windows 输入 COM5 或 5；Mac 输入列表序号。识别会复位但不写 Flash。
+  2 正常安装：再次选中同一端口并核对板型，确认后输入大写 YES；小写 yes 会取消。
+  3 低速安装：仅当通讯不稳时用，115200 波特率，可能需较长时间。
+  写入前先完整备份 16 MiB 并复验；失败则停止。写入后再次比对，不要睡眠、拔线或断电。
+  如果停在 Connecting：按住 IO28，短按并松开 EN，最后松开 IO28。无串口时更换数据线，
+  Windows 到设备管理器核对 COM 端口和驱动，多个端口可拔插对比确认，切勿猜测。
+  如果报告芯片、容量或安全配置不匹配，请停止，不要强行写入。
+
+04  接入
+  确认终端显示“写入校验成功”，必要时松开 IO28 后按 EN。选 6 打开 CorsairLink-Cards。
+  使用终端提示的同名 TXT，里面有本次的初始热点名和独立密码。每次 USB 重装都会重新生成。
+  连接卡会在写入前预存；中断时可能留下未生效的卡，只使用校验成功那一次的文件。
+  手机、车机都连这个 5 GHz 热点，选“保留无互联网连接”。手机浏览器打开 http://192.168.50.1/
+  管理页没有独立管理口令，只让可信设备接入。手机或车机仍需相应投屏软件。改密后另存新密码。
+  不要直接刷包内 BIN。公开模板无初始凭据，只有安装器会向空白 NVS 写入随机配置。
+
+05  诊断与恢复
+  4 USB 启动诊断：仅在非试用、非升级状态下连接串口，按 EN。只保存数值摘要。
+  5 恢复：使用本块板的原始 .bin 和同名 .sha256，保留文件名和配对关系，首次备份通常最早。
+  恢复同样需要输入 YES、先备份现状再覆盖。恢复后使用原来的网络设置，而不是本次新连接卡。
+  用户主目录下的 CorsairLink-Backups 是备份，CorsairLink-Cards 是连接卡，CorsairLink-Reports 是诊断。
+  Windows 用户主目录：%USERPROFILE%    Mac 用户主目录：~
+  连接卡和整板备份含私人信息，不发群、不上传。签名者不同不能互刷 OTA，已有个人版不必重装。

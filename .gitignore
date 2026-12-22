@@ -37,6 +37,7 @@ CorsairLink-AP*.json
 CL-*.json
 CL-USB-*.txt
 LinkCheck-*.json
+CorsairLink-Cards/
 CorsairLink-Backups/
 CorsairLink-Reports/
 # Local tools and editors

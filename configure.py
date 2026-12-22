@@ -1,33 +1,58 @@
 """Configure private Wi-Fi and the signed firmware build. Keep private/ across builds."""
 from pathlib import Path
-import os, secrets, json, re
+import os, secrets, json, re, argparse
 os.chdir(Path(__file__).resolve().parent)
 os.umask(0o077)
 folder=Path("private")
+args = argparse.ArgumentParser(description=__doc__)
+args.add_argument('--public-usb', action='store_true',
+                  help='Build a credential-free template in a separate, clean checkout')
+public_usb = args.parse_args().public_usb
+if public_usb and folder.is_symlink():
+    raise SystemExit('Use a clean checkout, without a private/ symlink.')
 folder.mkdir(exist_ok=True)
 card=folder/"access.json"
-if not card.exists():
-    if (folder / 'owner-public.sha256').exists() or (folder / 'ota-owner.pem').exists():
-        raise SystemExit('Missing private/access.json. Restore it before building.')
-    chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
-    with card.open('x') as f:
-        json.dump(dict(ssid='CorsairLink',channel=149,
-                       wifi=''.join(secrets.choice(chars) for _ in range(16))),f,indent=2)
-v=json.loads(card.read_text())
-if card.is_symlink() or not card.is_file():
-    raise SystemExit('Expected a regular local credential file.')
-card.chmod(0o600)
-if not (re.fullmatch('[A-Za-z0-9_-]{1,31}',v['ssid']) and re.fullmatch('[A-Za-z0-9_-]{8,40}',v['wifi'])
-        and v['channel'] in (149,153,157,161)):
-    raise SystemExit('Invalid private/access.json')
-out=''.join('#define CL_'+k.upper()+' '+json.dumps(v[k])+'\n' for k in ('ssid','channel','wifi'))
-# A random, non-secret build marker lets the packager match card and image.
-# Do not rely on finding literal passwords in an optimized object file.
-p=Path('main/access.h')
-prefix='#define CL_BUILD_STAMP "CL-CONFIG-'
-existing = p.read_text() if p.exists() else ''
-if not re.fullmatch(re.escape(out + prefix) + r'[0-9a-f]{32}"\n',existing):
-    out += prefix + secrets.token_hex(16) + '"\n'
+p = Path("main/access.h")
+existing = p.read_text() if p.exists() else ""
+mode = folder/"public-usb-v1"
+if public_usb:
+    # A separate signing identity, never a personal checkout or its Wi-Fi configuration.
+    out = ('#define CL_SSID ""\n#define CL_WIFI ""\n#define CL_CHANNEL 149\n'
+           '#define CL_BUILD_STAMP "CL-USB-NVS-v1-saved10"\n')
+    if card.exists() or card.is_symlink() or (existing and existing != out):
+        raise SystemExit("Use a clean public build tree. Never reuse a personal key or configuration.")
+    if not mode.exists():
+        if any(folder.iterdir()) or Path("build").exists():
+            raise SystemExit("Start public builds with a clean tree or restore the public signing directory.")
+        mode.touch(mode=0o600, exist_ok=False)
+    if not mode.is_file() or mode.is_symlink():
+        raise SystemExit("Invalid public build marker.")
+else:
+    if mode.exists() or mode.is_symlink():
+        raise SystemExit("Public signing directory: use --public-usb or a separate checkout.")
+    if not card.exists():
+        if (folder / 'owner-public.sha256').exists() or (folder / 'ota-owner.pem').exists():
+            raise SystemExit('Missing private/access.json. Restore it before building.')
+        chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
+        with card.open('x') as f:
+            json.dump(dict(ssid='CorsairLink',channel=149,
+                           wifi=''.join(secrets.choice(chars) for _ in range(16))),f,indent=2)
+    v=json.loads(card.read_text())
+    if card.is_symlink() or not card.is_file():
+        raise SystemExit('Expected a regular local credential file.')
+    card.chmod(0o600)
+    if not (re.fullmatch('[A-Za-z0-9_-]{1,31}',v['ssid']) and re.fullmatch('[A-Za-z0-9_-]{8,40}',v['wifi'])
+            and v['channel'] in (149,153,157,161)):
+        raise SystemExit('Invalid private/access.json')
+    out=''.join('#define CL_'+k.upper()+' '+json.dumps(v[k])+'\n' for k in ('ssid','channel','wifi'))
+    # A random, non-secret build marker lets the packager match card and image.
+    # Do not rely on finding literal passwords in an optimized object file.
+    prefix='#define CL_BUILD_STAMP "CL-CONFIG-'
+    if not re.fullmatch(re.escape(out + prefix) + r'[0-9a-f]{32}"\n',existing):
+        out += prefix + secrets.token_hex(16) + '"\n'
+    else:
+        out = existing
+if existing != out:
     if p.exists():
         from shutil import copy2
         copy2(p,folder/('access.h.bak-'+secrets.token_hex(4)))
@@ -68,4 +93,4 @@ else:
         f.write(fingerprint+'\n')
 key.chmod(0o600)
 folder.chmod(0o700)
-print('Ready: local configuration and owner key (never distribute private/).')
+print('Ready: public USB template, no Wi-Fi credentials.' if public_usb else 'Ready: local configuration and owner key (never distribute private/).')

@@ -82,7 +82,20 @@ def guard(case):
             tool.write_flash.assert_called_once()
             at,data=tool.write_flash.call_args[0][1][0]
             assert at==(0 if is_restore else offset)
-            assert data==(existing if is_restore else real)
+            cards = list((Path(tmp)/'CorsairLink-Cards').glob('*.txt'))
+            if is_restore or not flash.public_template(real):
+                assert data == (existing if is_restore else real) and not cards
+            else:
+                start = flash.NVS_START
+                end = start + flash.NVS_SIZE
+                assert data[:start] == real[:start] and data[end:] == real[end:]
+                assert data[start:end] != real[start:end] and len(cards) == 1
+                assert cards[0].stem == saved[0].stem and not cards[0].stat().st_mode & 0o077
+                values = cards[0].read_text('utf-8-sig').splitlines()
+                for line in values[2:4]:
+                    assert line.split('：')[1].encode() in data[start:end]
+                if case != 'write-error':
+                    assert tool.verify_flash.call_args[0][1] == [(offset, data)]
             if case in ('write-error','after-write'):
                 tool.reset_chip.assert_not_called()
             else:tool.reset_chip.assert_called_once()

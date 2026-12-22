@@ -116,17 +116,64 @@ def probe(chip):
     return ident
 
 
+def windows_usb_ports():
+    # Only USB serial adapters, never present the motherboard COM or Bluetooth ports.
+    found = {}
+    for p in list_ports.comports():
+        device = str(p.device or '').strip().upper()
+        if not re.fullmatch(r'COM[1-9][0-9]{0,3}', device):
+            continue
+        info = ' '.join(str(getattr(p, field, '') or '') for field in ('description', 'hwid', 'manufacturer'))
+        if re.search(r'BTHENUM|Bluetooth|蓝牙', info, re.I):
+            continue
+        vid = getattr(p, 'vid', None)
+        if not (vid is not None or re.search(r'USB|CH34[0-9]|CH91[0-9]|CP210|FTDI', info, re.I)):
+            continue
+        if vid == 0x1a86 or re.search(r'CH34[0-9]|CH91[0-9]', info, re.I):
+            label = 'WCH / CH34x 系列'
+        elif vid == 0x303a:
+            label = 'Espressif USB'
+        else:
+            label = 'USB 串口'
+        found[device] = label
+    return dict(sorted(found.items(), key=lambda it: int(it[0][3:])))
+
+
+def choose_windows_port():
+    ports = windows_usb_ports()
+    if not ports:
+        print('没找到 USB 串口。先按 Win+X → 设备管理器 → 端口 (COM 和 LPT)。')
+        print('换一根能传数据的 USB 线；若 CH340 有黄色叹号，先用 Windows 更新或 WCH 官方驱动。')
+        print('接好后返回菜单重新选择即可。')
+        return None
+    for port, label in ports.items():
+        print('  %-8s %s' % (port, label))
+    v = input('输入开发板端口（例如 COM5 或 5，回车取消）：').strip().upper()
+    if re.fullmatch('[1-9][0-9]{0,3}', v):
+        v = 'COM'+v
+    if v not in ports:
+        print('没有选择列表中的端口，本次取消。')
+        return None
+    print('已选择 '+v+'。如果一直显示 Connecting，请按住 IO28，短按 EN，松开 IO28。')
+    return v
+
+
 def choose_port():
+    if os.name == 'nt':
+        return choose_windows_port()
     ports = sorted(set(p.device for p in list_ports.comports()
                        if p.device.startswith('/dev/cu.') and
-                       (p.vid == 0x1a86 or 'wchusbserial' in p.device or 'usbserial' in p.device)))
+                       (p.vid in (0x1a86, 0x303a, 0x10c4, 0x0403) or
+                        'wchusbserial' in p.device or 'usbserial' in p.device)))
     if not ports:
-        print('没发现 CH340 串口。请使用能传数据的 USB 线连接开发板和 Mac，再重试。')
+        print('没发现 USB 串口。请使用能传数据的 USB 线连接开发板和 Mac，再重试。')
         return None
     for i, port in enumerate(ports, 1):
         print(i, port)
     sel = input('确认是开发板的串口，再输入编号（回车退出）：').strip()
-    return ports[int(sel)-1] if sel.isdigit() and 1 <= int(sel) <= len(ports) else None
+    if re.fullmatch(r'[1-9][0-9]{0,3}', sel) and int(sel) <= len(ports):
+        return ports[int(sel)-1]
+    return None
 
 
 def save_new(path, blob):
@@ -136,10 +183,61 @@ def save_new(path, blob):
         os.fsync(f.fileno())
 
 
+PUBLIC_MARKER = b'CL-USB-NVS-v1-saved10'
+NVS_START = 0x9000 - BASE_ADDR
+NVS_SIZE = 0x5000
+
+
+def public_template(data):
+    return PUBLIC_MARKER in data[APP_ADDR-BASE_ADDR:]
+
+
+def provision(data):
+    """Populate only the blank NVS region, never the signed application."""
+    from esp_idf_nvs_partition_gen.nvs_partition_gen import NVS, Page
+    end = NVS_START + NVS_SIZE
+    require(public_template(data) and data[NVS_START:end] == b'\xff' * NVS_SIZE,
+            '需要空白 NVS 的公开版 USB 模板。')
+    ssid = 'CorsairLink-' + secrets.token_hex(3).upper()
+    alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
+    password = ''.join(secrets.choice(alphabet) for _ in range(16))
+    # network_t (main/model.h), format 5. CH149, realtime, legacy, !local_only, !ht40, !ac.
+    config = struct.pack('<32s41s7B', ssid.encode(), password.encode(), 149, 4, 1, 0, 5, 0, 0)
+    buf = io.BytesIO()
+    # Espressif's generator automatically appends the final reserved page.
+    with NVS(buf, NVS_SIZE - 4096, Page.VERSION2) as nvs:
+        nvs.write_namespace('corsair')
+        nvs.write_entry('saved10', config, 'binary')
+    region = buf.getvalue()
+    require(len(region) == NVS_SIZE and region.count(config) == 1 and
+            region[-4096:] == b'\xff'*4096, 'NVS 配置生成失败，未写入。')
+    card = ('CorsairLink Mini · 私人连接卡（不要分享）\n\n'
+            f'热点名称：{ssid}\n初始密码：{password}\n'
+            '管理页面：http://192.168.50.1/\n'
+            '5 GHz · CH149 · 仅提供局域网，提示无互联网时保留连接。\n'
+            '仅在本次安装校验成功后有效；如已自行改密，请使用新密码。\n'
+            '已连入的设备可以更改设置，请只让可信设备接入。\n')
+    return data[:NVS_START] + region + data[end:], card.encode('utf-8-sig')
+
+
+def save_card(backup_path, content):
+    directory = Path.home()/'CorsairLink-Cards'
+    directory.mkdir(mode=0o700, exist_ok=True)
+    require(directory.is_dir() and not directory.is_symlink() and
+            not getattr(directory, 'is_junction', lambda: False)(), '连接卡目录异常。')
+    if os.name == 'posix':
+        directory.chmod(0o700)
+    dest = directory / (backup_path.stem + '.txt')
+    save_new(dest, content)
+    require(dest.read_bytes() == content, '本机连接卡无法复验，未写入。')
+    return dest
+
+
 def backup(stub, ident):
     out = Path.home()/'CorsairLink-Backups'
     out.mkdir(mode=0o700, exist_ok=True)
-    require(out.is_dir() and not out.is_symlink(), '备份目录异常，请检查。')
+    require(out.is_dir() and not out.is_symlink() and
+            not getattr(out, 'is_junction', lambda: False)(), '备份目录异常，请检查。')
     stamp = time.strftime('%Y%m%d-%H%M%S')
     dst = out/f'C5-{ident}-{stamp}-{secrets.token_hex(3)}.bin'
     print('1 / 3  备份现有 16 MiB Flash，可能需要数分钟：', dst, flush=True)
@@ -244,7 +342,7 @@ def run(argv=None):
     p.add_argument('--port', help='指定开发板串口；留空时手选')
     p.add_argument('--baud', type=int, default=460800, choices=[115200, 230400, 460800])
     group = p.add_mutually_exclusive_group()
-    group.add_argument('--listen',action='store_true',help='被动读取 v0.3 启动摘要，不刷写')
+    group.add_argument('--listen',action='store_true',help='被动读取启动摘要，不刷写')
     group.add_argument('--check', action='store_true', help='只验证安装包，不访问串口')
     group.add_argument('--probe', action='store_true', help='识别芯片和容量，会复位开发板，不写 Flash')
     group.add_argument('--restore', type=Path, help='恢复此开发板的 .bin 备份，文件名不能改')
@@ -261,6 +359,9 @@ def run(argv=None):
     elif not args.probe:
         data = check_bundle(BASE)
         if args.check:
+            if public_template(data):
+                provision(data)  # in-memory self-test; do not save any credentials
+                print('✓ NVS 生成自检通过。未生成连接卡。')
             print('离线检查结束。未访问串口。')
             return 0
     print('仅连接目标开发板，不要连接车机。识别时会复位，操作期间不要拔线。')
@@ -288,15 +389,24 @@ def run(argv=None):
             return 2
         if args.baud != 115200:
             stub.change_baud(args.baud)
-        backup(stub, ident)
+        saved = backup(stub, ident)
+        card_path = None
+        if not args.restore and public_template(data):
+            data, card = provision(data)
+            card_path = save_card(saved, card)
         print('2 / 3  正在写入，请保持供电。', flush=True)
         esptool.write_flash(stub, [(offset, data)])
         print('3 / 3  正在比对写入内容。', flush=True)
         esptool.verify_flash(stub, [(offset, data)])
         print('✓ 写入校验成功。')
+        if card_path:
+            print('本次私人连接卡（不要分享）：', card_path)
+            print('请用连接卡里的热点名和密码连接，再打开 http://192.168.50.1/')
         esptool.reset_chip(stub)
     if not args.restore:
-        print('若未自动重启，松开 IO28，短按 EN 或重新插电。随后请查看同目录连接卡。')
+        print('若未自动重启，松开 IO28，短按 EN 或重新插电。')
+        if not card_path:
+            print('请查看安装包同目录的个人连接卡。')
     return 0
 
 
